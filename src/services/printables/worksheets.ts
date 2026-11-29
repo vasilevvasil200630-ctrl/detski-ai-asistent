@@ -1,8 +1,22 @@
 import type { AgeGroup, LessonDirection } from '../../types';
 import { DIRECTION_STANDARDS } from '../naredba5';
 import { MATCH_PAIRS, PATTERN_PICS, THEMES, otherThemePics, themeFor, type Theme } from './themes';
-import type { Pic, SheetKind, Worksheet, WorksheetStyle, WorksheetTask } from './types';
-import { describeDifferences, differencesTask, halfTask, mazeTask } from './drawings';
+import { ILLUSTRATION_BY_ID } from './illustrations';
+import type { Pic, SheetKind, TraceShape, Worksheet, WorksheetStyle, WorksheetTask } from './types';
+import {
+  colorCodeTask,
+  compareTask,
+  connectDotsTask,
+  describeCompare,
+  describeDifferences,
+  describeShapeFind,
+  differencesTask,
+  halfTask,
+  mazeTask,
+  shadowTask,
+  shapeFindTask,
+  sizeOrderTask,
+} from './drawings';
 
 /**
  * Вграден генератор на работни листове (без връзка към модела). Всяко извикване разбърква
@@ -24,11 +38,17 @@ export const countPrompt = (age: AgeGroup) => (answersWithDots(age) ? DOTS_PROMP
 /** Букви, които не са един звук в началото на думата (я = й+а, ю = й+у, щ = ш+т) или не започват дума. */
 const NOT_ONE_SOUND = new Set(['Я', 'Ю', 'Щ', 'Ь', 'Ъ']);
 const TASKS_PER_SHEET: Record<AgeGroup, number> = { '1': 3, '2': 3, '3': 4, '4': 4 };
-const TRACE_BY_AGE: Record<AgeGroup, Extract<WorksheetTask, { kind: 'trace' }>['shape']> = {
+const TRACE_BY_AGE: Record<AgeGroup, TraceShape> = {
   '1': 'line',
   '2': 'arches',
   '3': 'wave',
   '4': 'loops',
+};
+const TRACE_SET_BY_AGE: Record<AgeGroup, TraceShape[]> = {
+  '1': ['line', 'arches', 'wave'],
+  '2': ['line', 'arches', 'wave', 'zigzag'],
+  '3': ['arches', 'wave', 'zigzag', 'castle'],
+  '4': ['wave', 'zigzag', 'castle', 'loops', 'spiral'],
 };
 
 function shuffle<T>(arr: readonly T[]): T[] {
@@ -55,16 +75,13 @@ function countTask(pics: Pic[], age: AgeGroup, focus?: Pic): WorksheetTask {
 }
 
 function sequenceTask(pattern: Pic[], age: AgeGroup, focus?: Pic): WorksheetTask {
-  // I–II група: две картинки (АБ АБ), III–IV: три (АБВ или ААБ)
   const base = withFocus(pattern, age === '1' || age === '2' ? 2 : 3, focus);
-  // ААБ: главният предмет остава в редицата
   const ab = focus ? [focus, base.find((p) => p.e !== focus.e) ?? focus] : [base[0]!, base[1]!];
   const unit = age === '4' && base.length === 3 && Math.random() < 0.5 ? [ab[0]!, ab[0]!, ab[1]!] : base;
   return { kind: 'sequence', prompt: 'Продължи редицата — нарисувай какво следва.', pattern: unit, repeat: 2 };
 }
 
 function oddTask(pics: Pic[], themeId: string, rows: number, focus?: Pic): WorksheetTask {
-  // Общият набор (тема без съвпадение) е смесен и няма „група“ — взима се истинска тема
   if (themeId === 'default') {
     const theme = shuffle(THEMES.filter((t) => t.id !== 'toys'))[0]!;
     return oddTask(theme.pics, theme.id, rows);
@@ -74,7 +91,6 @@ function oddTask(pics: Pic[], themeId: string, rows: number, focus?: Pic): Works
     kind: 'odd',
     prompt: 'Огради картинката, която не е от тази група.',
     rows: Array.from({ length: rows }, (_, i) => {
-      // Главният предмет е в първия ред (той е от групата, не е излишният)
       const items = i === 0 ? withFocus(pics, 3, focus) : shuffle(pics).slice(0, 3);
       const odd = randInt(0, 3);
       items.splice(odd, 0, others[i % others.length]!);
@@ -103,10 +119,10 @@ function countMatchTask(pics: Pic[], age: AgeGroup): WorksheetTask {
   };
 }
 
-function traceTask(pics: Pic[], age: AgeGroup, prompt = 'Следвай пунктира с молив, без да вдигаш ръка.', focus?: Pic): WorksheetTask {
+function traceTask(pics: Pic[], age: AgeGroup, prompt = 'Следвай пунктира с молив, без да вдигаш ръка.', focus?: Pic, forcedShape?: TraceShape): WorksheetTask {
   const rest = shuffle(focus ? pics.filter((p) => p.e !== focus.e) : pics);
   const [start, end] = focus ? [focus, rest[0] ?? focus] : rest;
-  return { kind: 'trace', prompt, shape: TRACE_BY_AGE[age], start: start!, end: end! };
+  return { kind: 'trace', prompt, shape: forcedShape ?? TRACE_BY_AGE[age], start: start!, end: end! };
 }
 
 /** Звук, с който започват поне 2 от картинките, плюс 2–3 картинки с друг звук. */
@@ -160,16 +176,18 @@ const coin = () => Math.random() < 0.5;
 function tasksFor(direction: LessonDirection, age: AgeGroup, topic: string): WorksheetTask[] {
   const theme = themeFor(topic);
   const pics = theme.pics;
-  // Главният предмет на темата („ябълка“) — във всяка задача, която има картинки
   const f = theme.focus;
   const t = topic.trim() || 'темата';
   const older = age === '3' || age === '4';
   switch (direction) {
     case 'math':
-      // III–IV група: лабиринтът е очакван резултат („ориентира се … в квадратна мрежа, лабиринт“)
-      return [countTask(pics, age, f), countMatchTask(withFocus(pics, pics.length, f), age), sequenceTask(pics, age, f), older && coin() ? mazeTask(pics, age, f) : oddTask(pics, theme.id, older ? 3 : 2, f)];
+      return [
+        countTask(pics, age, f),
+        coin() ? compareTask(pics, age, f) : countMatchTask(withFocus(pics, pics.length, f), age),
+        sequenceTask(pics, age, f),
+        older && coin() ? mazeTask(pics, age, f) : oddTask(pics, theme.id, older ? 3 : 2, f),
+      ];
     case 'bel': {
-      // „Определя звука в началото и в края на думата“ — очакван резултат за IV група
       const sound = age === '4' ? soundTask(pics) : null;
       return [
         ...(sound ? [sound] : [oddTask(pics, theme.id, 2, f)]),
@@ -179,17 +197,47 @@ function tasksFor(direction: LessonDirection, age: AgeGroup, topic: string): Wor
       ];
     }
     case 'world':
-      return [oddTask(pics, theme.id, older ? 3 : 2, f), topicMatch(theme, MATCH_PAIRS.world, 'Свържи животното с това, което яде.', older ? 4 : 3, age), coin() ? differencesTask(pics, otherThemePics(theme.id), age, f) : countTask(pics, age, f), draw(`Нарисувай какво научи за „${t}“.`)];
+      return [
+        oddTask(pics, theme.id, older ? 3 : 2, f),
+        topicMatch(theme, MATCH_PAIRS.world, 'Свържи животното с това, което яде.', older ? 4 : 3, age),
+        coin() ? differencesTask(pics, otherThemePics(theme.id), age, f) : countTask(pics, age, f),
+        draw(`Нарисувай какво научи за „${t}“.`),
+      ];
     case 'art':
-      return [sequenceTask(patternFor(theme, PATTERN_PICS.art), age, f), halfTask(theme.id, age, undefined, f), traceTask(pics, age, 'Довърши шарката по пунктира и я оцвети.', f), draw(`Нарисувай и оцвети „${t}“ с любимите си цветове.`)];
+      return [
+        sequenceTask(patternFor(theme, PATTERN_PICS.art), age, f),
+        halfTask(theme.id, age, undefined, f),
+        traceTask(pics, age, 'Довърши шарката по пунктира и я оцвети.', f),
+        draw(`Нарисувай и оцвети „${t}“ с любимите си цветове.`),
+      ];
     case 'music':
-      return [countTask([...PATTERN_PICS.music.slice(0, 2), ...pics.slice(0, 2)], age, f), sequenceTask([...PATTERN_PICS.music], age), matchTask(MATCH_PAIRS.music, 'Свържи еднаквите инструменти.', older ? 4 : 3), draw('Нарисувай инструмента, на който искаш да свириш.')];
+      return [
+        countTask([...PATTERN_PICS.music.slice(0, 2), ...pics.slice(0, 2)], age, f),
+        sequenceTask([...PATTERN_PICS.music], age),
+        matchTask(MATCH_PAIRS.music, 'Свържи еднаквите инструменти.', older ? 4 : 3),
+        draw('Нарисувай инструмента, на който искаш да свириш.'),
+      ];
     case 'construct':
-      return [topicMatch(theme, MATCH_PAIRS.construct, 'Свържи човека с инструмента, с който работи.', older ? 4 : 3, age), sequenceTask(patternFor(theme, PATTERN_PICS.construct), age, f), countTask(f ? pics : [...PATTERN_PICS.construct], age, f), draw(`Нарисувай какво би построил/а за „${t}“.`)];
+      return [
+        topicMatch(theme, MATCH_PAIRS.construct, 'Свържи човека с инструмента, с който работи.', older ? 4 : 3, age),
+        sequenceTask(patternFor(theme, PATTERN_PICS.construct), age, f),
+        coin() ? shapeFindTask(age) : countTask(f ? pics : [...PATTERN_PICS.construct], age, f),
+        draw(`Нарисувай какво би построил/а за „${t}“.`),
+      ];
     case 'pe':
-      return [older && coin() ? mazeTask(pics, age, f) : traceTask(pics, age, 'Помогни да стигне до другата картинка — следвай пътечката.', f), sequenceTask(patternFor(theme, PATTERN_PICS.pe), age, f), countTask(pics, age, f), draw('Нарисувай любимата си игра навън.')];
+      return [
+        older && coin() ? mazeTask(pics, age, f) : traceTask(pics, age, 'Помогни да стигне до другата картинка — следвай пътечката.', f),
+        sequenceTask(patternFor(theme, PATTERN_PICS.pe), age, f),
+        countTask(pics, age, f),
+        draw('Нарисувай любимата си игра навън.'),
+      ];
     case 'bdp':
-      return [trafficSequence(age), matchTask(MATCH_PAIRS.bdp, 'Свържи всеки с мястото, където се движи.', older ? 4 : 3), oddTask(themeFor('транспорт').pics, 'transport', 2), draw('Нарисувай светофар и оцвети светлините му в правилния ред.')];
+      return [
+        trafficSequence(age),
+        matchTask(MATCH_PAIRS.bdp, 'Свържи всеки с мястото, където се движи.', older ? 4 : 3),
+        oddTask(themeFor('транспорт').pics, 'transport', 2),
+        draw('Нарисувай светофар и оцвети светлините му в правилния ред.'),
+      ];
   }
 }
 
@@ -198,10 +246,13 @@ function answersNote(tasks: WorksheetTask[]): string[] {
   tasks.forEach((task, i) => {
     const n = i + 1;
     if (task.kind === 'count') out.push(`${n}. ${task.groups.map((g) => `${g.pic.w} — ${g.count}`).join(', ')}.`);
+    if (task.kind === 'compare') out.push(`${n}. ${describeCompare(task).join('; ')}.`);
     if (task.kind === 'odd') out.push(`${n}. ${task.rows.map((r) => r.items[r.odd]!.w).join(', ')}.`);
     if (task.kind === 'sound') out.push(`${n}. ${task.pics.filter((p) => p.w.charAt(0).toUpperCase() === task.sound).map((p) => p.w).join(', ')}.`);
     if (task.kind === 'match' && (task.prompt.includes('число') || task.prompt.includes('точки'))) out.push(`${n}. Всяка група се свързва с картата със същия брой.`);
     if (task.kind === 'differences') out.push(`${n}. ${describeDifferences(task).join('; ')}.`);
+    if (task.kind === 'shadow') out.push(`${n}. Всяка картинка се свързва със своята сянка (${task.left.map((id) => ILLUSTRATION_BY_ID[id].label.toLowerCase()).join(', ')}).`);
+    if (task.kind === 'shape_find') out.push(`${n}. Фигури: ${describeShapeFind(task)}.`);
   });
   return out;
 }
@@ -220,10 +271,14 @@ export function kindTask(kind: SheetKind, age: AgeGroup, direction: LessonDirect
   switch (kind) {
     case 'count':
       return countTask(pics, age, f);
+    case 'compare':
+      return compareTask(pics, age, f);
     case 'match': {
       const pairs = direction in MATCH_PAIRS ? MATCH_PAIRS[direction as keyof typeof MATCH_PAIRS] : null;
       return pairs ? topicMatch(theme, pairs, 'Свържи с линия двете картинки, които си подхождат.', older ? 4 : 3, age) : countMatchTask(withFocus(pics, pics.length, f), age);
     }
+    case 'shadow':
+      return shadowTask(topic, theme.id, age);
     case 'odd':
       return oddTask(pics, theme.id, older ? 3 : 2, f);
     case 'sequence': {
@@ -243,6 +298,14 @@ export function kindTask(kind: SheetKind, age: AgeGroup, direction: LessonDirect
       return differencesTask(pics, otherThemePics(theme.id), age, f);
     case 'half':
       return halfTask(theme.id, age, undefined, f);
+    case 'connect_dots':
+      return connectDotsTask(theme.id, age, undefined, f);
+    case 'color_code':
+      return colorCodeTask(theme.id, age);
+    case 'size_order':
+      return sizeOrderTask(topic, theme.id, age);
+    case 'shape_find':
+      return shapeFindTask(age);
   }
 }
 
@@ -251,16 +314,45 @@ export const DRAWN_GOALS: Partial<Record<WorksheetTask['kind'], string>> = {
   maze: 'Лабиринтът упражнява ориентирането в двумерното пространство („Математика“ — „Пространствени отношения“) и движението на ръката с молив.',
   differences: '„Открий разликите“ развива зрителното внимание и сравняването на обекти по признаци.',
   half: 'Дорисуването на половината упражнява симетрията, ориентирането в квадратна мрежа и графомоториката — подготовка за писане.',
+  connect_dots: '„Свържи точките“ развива координацията око–ръка, последователността и броенето по ред.',
+  color_code: '„Оцвети по код“ съчетава разпознаването на количества/цифри с цветова легенда и прецизно оцветяване в контур.',
+  shadow: '„Намери сянката“ развива зрителното възприятие, разпознаването на силуети и концентрацията.',
+  size_order: 'Подреждането по големина и изрязването с ножица упражняват „Измерване“ („Математика“) и фината моторика („Конструиране и технологии“).',
+  shape_find: 'Разпознаването на кръг, квадрат, триъгълник и правоъгълник следва ядро „Геометрични фигури и форми“ по Наредба № 5.',
+  compare: 'Сравняването на две множества („повече“ / „по-малко“) е основен очакван резултат в ядро „Количествени отношения“.',
 };
 
-/** Цял лист от една рисувана задача (два лабиринта, две двойки картинки, две рисунки) — само вграденият двигател. */
-export function buildStyledWorksheet(age: AgeGroup, direction: LessonDirection, topic: string, style: Exclude<WorksheetStyle, 'mixed'>): Worksheet {
+const TRACE_PROMPTS: Record<TraceShape, string> = {
+  line: 'Прокарай права пътечка по пунктира с молив.',
+  arches: 'Начертай скокчетата по дъгичките, без да вдигаш молива.',
+  wave: 'Плъзгай молива плавно по вълничката от началото до края.',
+  zigzag: 'Изкачвай се и слизай по зигзага внимателно по пунктира.',
+  castle: 'Довърши стената на замъка по пунктира с точни ъгли.',
+  loops: 'Завърти примките плавно — подготовка за ръкописни елементи.',
+  spiral: 'Проследи спиралните завои с уверена ръка.',
+};
+
+export type BuiltinWorksheetStyle = Exclude<WorksheetStyle, 'mixed' | 'custom'>;
+
+const STYLE_TITLE: Record<BuiltinWorksheetStyle, string> = {
+  trace: 'Графомоторика и пътечки',
+  maze: 'Лабиринти',
+  differences: 'Открий разликите',
+  half: 'Дорисувай половината',
+  connect_dots: 'Свържи точките',
+  color_code: 'Оцвети по код',
+  shadow: 'Намери сянката',
+  cut_sort: 'Изрежи и подреди',
+};
+
+/** Цял лист от избран тематичен стил — създава се директно и точно от вградения двигател. */
+export function buildStyledWorksheet(age: AgeGroup, direction: LessonDirection, topic: string, style: BuiltinWorksheetStyle): Worksheet {
   const theme = themeFor(topic);
   const pics = theme.pics;
-  let tasks: WorksheetTask[];
   const f = theme.focus;
+  let tasks: WorksheetTask[];
+
   if (style === 'maze') {
-    // И двата лабиринта тръгват от главния предмет на темата (към различни картинки)
     const other = shuffle(f ? pics.filter((p) => p.e !== f.e) : pics);
     const half = Math.ceil(other.length / 2);
     tasks = f
@@ -268,13 +360,26 @@ export function buildStyledWorksheet(age: AgeGroup, direction: LessonDirection, 
       : [mazeTask(other.slice(0, 4), age), mazeTask(other.slice(4).length >= 2 ? other.slice(4) : other, age)];
   } else if (style === 'differences') {
     tasks = [differencesTask(pics, otherThemePics(theme.id), age, f), differencesTask(shuffle(pics), otherThemePics(theme.id), age, f)];
-  } else {
-    // Първата рисунка е главният предмет, ако има такава (ябълка, гъба, лале …)
+  } else if (style === 'half') {
     const first = halfTask(theme.id, age, undefined, f);
     tasks = [first, halfTask(theme.id, age, first.kind === 'half' ? first.shape : undefined)];
+  } else if (style === 'trace') {
+    const shapes = TRACE_SET_BY_AGE[age].slice(0, age === '1' ? 3 : 4);
+    tasks = shapes.map((sh) => traceTask(pics, age, TRACE_PROMPTS[sh], f, sh));
+  } else if (style === 'connect_dots') {
+    const first = connectDotsTask(theme.id, age, undefined, f);
+    tasks = [first, connectDotsTask(theme.id, age, first.kind === 'connect_dots' ? first.shape : undefined)];
+  } else if (style === 'color_code') {
+    tasks = [colorCodeTask(theme.id, age)];
+  } else if (style === 'shadow') {
+    tasks = [shadowTask(topic, theme.id, age), shadowTask(topic, theme.id, age)];
+  } else {
+    // cut_sort: отгоре задача за сравняване/фигури, отдолу лента за изрязване с ножица по големина
+    tasks = [coin() ? compareTask(pics, age, f) : shapeFindTask(age), sizeOrderTask(topic, theme.id, age)];
   }
+
   const t = topic.trim();
-  const label = { maze: 'Лабиринти', differences: 'Открий разликите', half: 'Дорисувай половината' }[style];
+  const label = STYLE_TITLE[style];
   const ws = finishWorksheet(age, direction, topic, tasks);
   return { ...ws, title: t ? `${label}: ${t}` : label };
 }

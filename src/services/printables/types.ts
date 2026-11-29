@@ -1,10 +1,12 @@
 import type { AgeGroup, LessonDirection } from '../../types';
+import type { IllustrationId, PosterId } from './illustrations';
 
 /**
- * Материали за печат: работни листове, стихчета/гатанки/броилки и писма до родителите.
+ * Материали за печат: работни листове, картинки за оцветяване, нагледни карти,
+ * образователни табла за групата, стихчета/гатанки/броилки и писма до родителите.
  * Грамотите и дипломите се попълват в браузъра (имената на децата не отиват на сървъра).
  */
-export type PrintableType = 'worksheet' | 'verses' | 'letter';
+export type PrintableType = 'worksheet' | 'coloring' | 'cards' | 'poster' | 'verses' | 'letter';
 
 /** Картинка в работния лист — емоджи и думата за него (думата е за учителя и за задачите със звук). */
 export type Pic = { e: string; w: string };
@@ -13,10 +15,58 @@ export type Pic = { e: string; w: string };
 export type DiffCell = (Pic & { big?: boolean }) | null;
 
 /** Рисунките за „Дорисувай половината“ (виж drawings.ts). */
-export type HalfShapeId = 'house' | 'tree' | 'heart' | 'butterfly' | 'apple' | 'mushroom' | 'tulip' | 'rocket' | 'car' | 'owl';
+export type HalfShapeId =
+  | 'house'
+  | 'tree'
+  | 'heart'
+  | 'butterfly'
+  | 'apple'
+  | 'mushroom'
+  | 'tulip'
+  | 'rocket'
+  | 'car'
+  | 'owl'
+  | 'fish'
+  | 'star'
+  | 'boat'
+  | 'cat'
+  | 'crown'
+  | 'umbrella';
+
+/** Рисунките за „Свържи точките“ (виж drawings.ts). */
+export type ConnectDotsShapeId =
+  | 'house'
+  | 'apple'
+  | 'tree'
+  | 'star'
+  | 'heart'
+  | 'boat'
+  | 'rocket'
+  | 'fish'
+  | 'butterfly'
+  | 'mushroom'
+  | 'tulip'
+  | 'car';
+
+/** Сцените за „Оцвети по код“ (виж drawings.ts). */
+export type ColorCodeSceneId =
+  | 'house_sun'
+  | 'butterfly_flower'
+  | 'rocket_space'
+  | 'boat_sea'
+  | 'apple_tree'
+  | 'snowman_winter'
+  | 'train_track'
+  | 'mushroom_forest';
+
+/** Сцените за „Намери и оцвети фигурите“ (виж drawings.ts). */
+export type ShapeFindSceneId = 'robot' | 'train' | 'house' | 'rocket' | 'boat' | 'garden';
+
+/** Форми на пунктираните пътечки за графомоторика. */
+export type TraceShape = 'line' | 'arches' | 'wave' | 'zigzag' | 'loops' | 'spiral' | 'castle';
 
 export type WorksheetTask =
-  /** Преброй картинките и огради числото */
+  /** Преброй картинките и огради числото (или точките за I–II гр.) */
   | { kind: 'count'; prompt: string; groups: { pic: Pic; count: number }[]; max: number; dots?: boolean }
   /** Свържи с линия */
   | { kind: 'match'; prompt: string; pairs: { left: Pic; right: Pic }[] }
@@ -25,8 +75,8 @@ export type WorksheetTask =
   /** Продължи редицата */
   | { kind: 'sequence'; prompt: string; pattern: Pic[]; repeat: number }
   /** Следвай пунктира (подготовка за писане) */
-  | { kind: 'trace'; prompt: string; shape: 'line' | 'arches' | 'wave' | 'zigzag' | 'loops'; start: Pic; end: Pic }
-  /** Огради картинките, чиито имена започват със звука */
+  | { kind: 'trace'; prompt: string; shape: TraceShape; start: Pic; end: Pic }
+  /** Огради картинките, чиито имена започват със звука (IV гр.) */
   | { kind: 'sound'; prompt: string; sound: string; pics: Pic[] }
   /** Нарисувай / оцвети в рамката */
   | { kind: 'draw'; prompt: string }
@@ -35,7 +85,19 @@ export type WorksheetTask =
   /** Открий разликите: две сцени с еднакво разположение, в дясната има `count` разлики */
   | { kind: 'differences'; prompt: string; cols: number; rows: number; left: DiffCell[]; right: DiffCell[]; count: number }
   /** Дорисувай половината: по пунктира (I–II гр.) или по точките в мрежа (III–IV гр.) */
-  | { kind: 'half'; prompt: string; shape: HalfShapeId; mode: 'trace' | 'grid' };
+  | { kind: 'half'; prompt: string; shape: HalfShapeId; mode: 'trace' | 'grid' }
+  /** Повече или по-малко: сравни две групи картинки във всеки ред */
+  | { kind: 'compare'; prompt: string; target: 'more' | 'less'; rows: { pic: Pic; left: number; right: number }[] }
+  /** Намери сянката: свържи цветната/контурна векторна картинка с нейната сянка */
+  | { kind: 'shadow'; prompt: string; left: IllustrationId[]; right: IllustrationId[] }
+  /** Свържи точките и оцвети: по пунктир с точки (I–II гр.) или с цифри (III–IV гр.) */
+  | { kind: 'connect_dots'; prompt: string; shape: ConnectDotsShapeId; numbered: boolean }
+  /** Оцвети по код: точки (I–II гр.) или цифри (III–IV гр.) + цветна легенда */
+  | { kind: 'color_code'; prompt: string; scene: ColorCodeSceneId; dots: boolean }
+  /** Изрежи по пунктира и подреди по големина (от най-малкото към най-голямото) */
+  | { kind: 'size_order'; prompt: string; item: IllustrationId; order: number[]; direction: 'asc' | 'desc' }
+  /** Намери и оцвети геометричните фигури (кръг, квадрат, триъгълник; + правоъгълник за III–IV гр.) */
+  | { kind: 'shape_find'; prompt: string; scene: ShapeFindSceneId; includeRect: boolean; countBox: boolean };
 
 export interface Worksheet {
   type: 'worksheet';
@@ -46,6 +108,38 @@ export interface Worksheet {
   tasks: WorksheetTask[];
   /** Бележка за учителя: цел по Наредба № 5 и отговори */
   teacherNote: string;
+}
+
+/** Лист с векторни картинки за оцветяване (1, 2 или 4 на страница А4). */
+export interface ColoringSheet {
+  type: 'coloring';
+  title: string;
+  ageGroup: AgeGroup;
+  layout: 1 | 2 | 4;
+  items: IllustrationId[];
+  showLabels: boolean;
+  dashedFrame: boolean;
+  subtitle?: string;
+}
+
+/** Лист с нагледни карти, игра „Мемори“ или карти със сенки за изрязване (А4). */
+export interface VisualCardsSheet {
+  type: 'cards';
+  title: string;
+  ageGroup: AgeGroup;
+  variant: 'flashcards' | 'memory' | 'shadows';
+  items: IllustrationId[];
+  showLabels: boolean;
+  perPage: 4 | 6 | 8;
+}
+
+/** Образователно табло А4 за стената на групата. */
+export interface PosterSheet {
+  type: 'poster';
+  posterId: PosterId;
+  title: string;
+  ageGroup: AgeGroup;
+  groupName?: string;
 }
 
 export type VersesKind = 'poem' | 'riddles' | 'counting' | 'tongue';
@@ -76,21 +170,37 @@ export interface ParentLetter {
   signature: string;
 }
 
-export type Printable = Worksheet | VersesSheet | ParentLetter;
+export type Printable = Worksheet | ColoringSheet | VisualCardsSheet | PosterSheet | VersesSheet | ParentLetter;
 
-/** Какъв работен лист: смесен по направлението или цял лист от една рисувана задача. */
-export type WorksheetStyle = 'mixed' | 'maze' | 'differences' | 'half';
+/** Какъв работен лист: смесен по направлението, по избор на учителя или тематичен рисуван лист. */
+export type WorksheetStyle =
+  | 'mixed'
+  | 'custom'
+  | 'trace'
+  | 'maze'
+  | 'differences'
+  | 'half'
+  | 'connect_dots'
+  | 'color_code'
+  | 'shadow'
+  | 'cut_sort';
 
 export const WORKSHEET_STYLE_LABELS: Record<WorksheetStyle, string> = {
   mixed: 'Смесени задачи',
+  custom: 'По мой избор',
+  trace: 'Графомоторика (пътечки)',
   maze: 'Лабиринти',
   differences: 'Открий разликите',
   half: 'Дорисувай половината',
+  connect_dots: 'Свържи точките',
+  color_code: 'Оцвети по код',
+  shadow: 'Намери сянката',
+  cut_sort: 'Изрежи и подреди',
 };
 
 /** Параметрите за генериране — едни и същи за сървъра и за вградения двигател. */
 export type PrintableRequest =
-  | { type: 'worksheet'; ageGroup: AgeGroup; direction: LessonDirection; topic: string; style?: WorksheetStyle }
+  | { type: 'worksheet'; ageGroup: AgeGroup; direction: LessonDirection; topic: string; style?: WorksheetStyle; kinds?: SheetKind[] }
   | { type: 'verses'; ageGroup: AgeGroup; kind: VersesKind; topic: string }
   | {
       type: 'letter';
@@ -120,6 +230,9 @@ export const LETTER_LABELS: Record<LetterKind, string> = {
 
 export const PRINTABLE_TYPE_LABELS: Record<PrintableType, string> = {
   worksheet: 'Работен лист',
+  coloring: 'Картинки за оцветяване',
+  cards: 'Нагледни карти',
+  poster: 'Табло за групата',
   verses: 'Стихчета и гатанки',
   letter: 'Писмо до родителите',
 };
@@ -131,7 +244,9 @@ export type SheetKind = WorksheetTask['kind'];
 
 export const SHEET_KIND_LABELS: Record<SheetKind, string> = {
   count: 'Преброй и огради',
+  compare: 'Повече или по-малко',
   match: 'Свържи с линия',
+  shadow: 'Намери сянката',
   odd: 'Огради излишното',
   sequence: 'Продължи редицата',
   trace: 'По пунктира',
@@ -140,6 +255,10 @@ export const SHEET_KIND_LABELS: Record<SheetKind, string> = {
   maze: 'Лабиринт',
   differences: 'Открий разликите',
   half: 'Дорисувай половината',
+  connect_dots: 'Свържи точките',
+  color_code: 'Оцвети по код',
+  size_order: 'Изрежи по големина',
+  shape_find: 'Геометрични фигури',
 };
 
 /** Карти с картинки за изрязване (за самата игра). */

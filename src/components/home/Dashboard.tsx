@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnnouncementsCard } from "@/components/announcements/AnnouncementsCard";
 import Link from "next/link";
-import { ArrowRight, CalendarClock, CalendarHeart, Camera, Cloud, CloudUpload, Dices, Download, FileText, KeyRound, Loader2, NotebookPen, Printer } from "lucide-react";
+import { ArrowRight, CalendarClock, CalendarHeart, Camera, Cloud, CloudUpload, Dices, Download, FileText, KeyRound, Loader2, NotebookPen, Palette, Printer, Sparkles } from "lucide-react";
 import type { SavedMaterial, SessionTeacher } from "@/types";
 import { fetchMaterials } from "@/lib/client/materials";
 import { cloudDownloadUrl, listCloudFiles } from "@/lib/client/cloud";
@@ -67,11 +67,13 @@ export function Dashboard({ user }: { user: SessionTeacher }) {
   }, [user.kindergarten]);
 
   const actions = [
+    { href: "/rabota-s-deca", label: "Работа с децата", icon: Sparkles },
+    { href: "/materials", label: "Работни листове", icon: Printer },
+    { href: "/materials?tab=coloring", label: "Оцветяване и табла", icon: Palette },
     { href: "/games", label: "Нови игри", icon: Dices },
+    { href: "/dos", label: "План-конспект", icon: FileText },
     { href: "/cloud", label: "Общ облак", icon: Cloud },
     { href: "/showcase?new=1", label: "Днес в групата", icon: Camera },
-    { href: "/materials", label: "Материали за печат", icon: Printer },
-    { href: "/dos", label: "План-конспект", icon: FileText },
     { href: "/holidays", label: "Празници", icon: CalendarHeart },
   ];
 

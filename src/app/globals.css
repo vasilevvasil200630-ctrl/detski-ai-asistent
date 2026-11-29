@@ -831,7 +831,8 @@ html.projector-mode {
   html.print-eco .print-sheet span[role="img"] {
     filter: grayscale(1) contrast(0.55) brightness(1.3);
   }
-  html.print-eco img {
+  html.print-eco img,
+  html.print-eco .print-illustration {
     filter: grayscale(1);
   }
 

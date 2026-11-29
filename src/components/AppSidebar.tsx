@@ -28,6 +28,7 @@ import {
   CalendarRange,
   HeartHandshake,
   ChartColumn,
+  Sparkles,
 } from "lucide-react";
 import { LogoIcon, LogoWordmark } from "./Logo";
 import { performSignOut } from "@/lib/session-cache";
@@ -52,6 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Инструменти",
     items: [
       { href: "/", label: "Начало", icon: LayoutDashboard },
+      { href: "/rabota-s-deca", label: "Работа с децата", icon: Sparkles },
       { href: "/games", label: "Магическа кутия с игри", icon: Dices },
       { href: "/materials", label: "Материали за печат", icon: Printer },
       { href: "/dos", label: "ДОС план-конспект", icon: Rocket },

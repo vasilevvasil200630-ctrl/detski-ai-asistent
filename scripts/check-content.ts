@@ -16,8 +16,11 @@ import { pickCore } from '../src/services/naredba5';
 import { SITUATION_TYPE_IDS, SITUATION_TYPES } from '../src/services/lessonParts';
 import { buildDirectionGames, coresWithGames } from '../src/services/directionGames';
 import { buildDemoLessonPlan } from '../src/services/aiEngine';
-import { buildDemoWorksheet, buildStyledWorksheet, buildWorksheetFromKinds, ANSWER_MAX } from '../src/services/printables/worksheets';
-import { normalizePrintable, buildDemoPrintable, taskOnTopic } from '../src/services/printables';
+import { buildDemoWorksheet, buildStyledWorksheet, buildWorksheetFromKinds, ANSWER_MAX, COUNT_MAX } from '../src/services/printables/worksheets';
+import { normalizePrintable, buildDemoPrintable, taskOnTopic, savedDrawnTask, printableToText, isPrintable } from '../src/services/printables';
+import { ILLUSTRATIONS, POSTERS, illustrationsForTopic, isIllustrationId } from '../src/services/printables/illustrations';
+import { CONNECT_DOTS_SHAPES, SHAPE_FIND_SCENES } from '../src/services/printables/drawings';
+import { CLASSROOM_ACTIVITIES, WHEEL_CHALLENGES, classroomActivityToText } from '../src/services/classroomWork';
 import type { Pic, WorksheetTask } from '../src/services/printables/types';
 import { buildDemoVerses } from '../src/services/printables/verses';
 import { THEMES, themeFor } from '../src/services/printables/themes';
@@ -275,6 +278,65 @@ for (const year of [2025, 2026, 2027]) {
   for (const h of HOLIDAYS) if (h.id !== '1-yuni' && h.id !== 'botev') ok(`${year}: holiday „${h.name}“ is in a school week`, placed.has(h.id));
 }
 for (const id of ['treti-mart', '24-mai', 'levski', 'botev', 'nezavisimost', 'buditeli']) ok(`holiday ${id} exists`, HOLIDAYS.some((h) => h.id === id));
+
+/* 7б. Нови видове работни листове, векторни изображения, табла и „Работа с децата“ */
+{
+  const newStyles = ['trace', 'connect_dots', 'color_code', 'shadow', 'cut_sort'] as const;
+  for (const a of AGES) {
+    for (const st of newStyles) {
+      const ws = buildStyledWorksheet(a, 'math', 'Есен в гората', st);
+      ok(`style ${st}/${a}: builds non-empty worksheet`, ws.tasks.length >= 1 && printableToText(ws).length > 20);
+      for (const t of ws.tasks) {
+        if (t.kind === 'compare') {
+          ok(`compare/${a}: rows unequal & within ${COUNT_MAX[a]}`, t.rows.every((r) => r.left !== r.right && r.left <= COUNT_MAX[a] && r.right <= COUNT_MAX[a]));
+          ok(`compare/${a}: round-trips via savedDrawnTask`, savedDrawnTask(t)?.kind === 'compare');
+        }
+        if (t.kind === 'shadow') {
+          ok(`shadow/${a}: matching counts & valid ids`, t.left.length >= 3 && t.left.length === t.right.length && t.left.every(isIllustrationId) && t.right.every(isIllustrationId));
+          ok(`shadow/${a}: round-trips via savedDrawnTask`, savedDrawnTask(t)?.kind === 'shadow');
+        }
+        if (t.kind === 'connect_dots') {
+          ok(`connect_dots/${a}: digits only in III–IV group`, t.numbered === (a === '3' || a === '4'));
+          ok(`connect_dots/${a}: <= 10 dots (Naredba 5 range)`, CONNECT_DOTS_SHAPES[t.shape].points.length <= 10);
+          ok(`connect_dots/${a}: round-trips via savedDrawnTask`, savedDrawnTask(t)?.kind === 'connect_dots');
+        }
+        if (t.kind === 'color_code') {
+          ok(`color_code/${a}: dots in I–II, digits in III–IV`, t.dots === (a === '1' || a === '2'));
+          ok(`color_code/${a}: round-trips via savedDrawnTask`, savedDrawnTask(t)?.kind === 'color_code');
+        }
+        if (t.kind === 'size_order') {
+          ok(`size_order/${a}: valid illustration & >=3 sizes`, isIllustrationId(t.item) && t.order.length >= 3);
+          ok(`size_order/${a}: round-trips via savedDrawnTask`, savedDrawnTask(t)?.kind === 'size_order');
+        }
+        if (t.kind === 'shape_find') {
+          ok(`shape_find/${a}: rect/count only in III–IV`, t.includeRect === (a === '3' || a === '4') && t.countBox === (a === '3' || a === '4'));
+          ok(`shape_find/${a}: only standard Naredba 5 figures`, SHAPE_FIND_SCENES[t.scene].pieces.every((p) => ['circle', 'square', 'triangle', 'rect'].includes(p.kind)));
+          ok(`shape_find/${a}: round-trips via savedDrawnTask`, savedDrawnTask(t)?.kind === 'shape_find');
+        }
+      }
+    }
+    const custom = buildDemoPrintable({ type: 'worksheet', ageGroup: a, direction: 'world', topic: 'Пролет', style: 'custom', kinds: ['compare', 'shadow', 'connect_dots', 'size_order'] });
+    ok(`custom/${a}: builds 4 chosen tasks`, custom.type === 'worksheet' && custom.tasks.length === 4);
+  }
+
+  ok('illustrations: >= 30 unique vector drawings', ILLUSTRATIONS.length >= 30 && new Set(ILLUSTRATIONS.map((i) => i.id)).size === ILLUSTRATIONS.length);
+  ok('posters: 6 classroom posters', POSTERS.length === 6);
+  for (const topic of ['Есен', 'Зима', 'Светофар', 'Пеперуда', 'Космос', 'Баба Марта']) {
+    const picked = illustrationsForTopic(topic, undefined, 4);
+    ok(`illustrationsForTopic(${topic}): returns 4 valid ids`, picked.length === 4 && picked.every((x) => isIllustrationId(x.id)));
+  }
+  ok('isPrintable recognizes coloring/cards/poster', isPrintable({ type: 'coloring' }) && isPrintable({ type: 'cards' }) && isPrintable({ type: 'poster' }));
+
+  ok('classroom work: >= 30 activities & >= 10 wheel challenges', CLASSROOM_ACTIVITIES.length >= 30 && WHEEL_CHALLENGES.length >= 10);
+  for (const act of CLASSROOM_ACTIVITIES) {
+    const host: EducationalDirection = act.direction === 'bdp' ? 'world' : act.direction;
+    ok(`classroom/${act.id}: valid Naredba 5 core „${act.core}“`, DIRECTION_STANDARDS[host].cores.includes(act.core));
+    ok(`classroom/${act.id}: valid illustration & complete content`, isIllustrationId(act.illustration) && act.materials.length > 0 && act.steps.length >= 3 && act.questions.length > 0 && act.sopAdaptation.length > 10 && classroomActivityToText(act).length > 80);
+  }
+  for (const w of WHEEL_CHALLENGES) {
+    ok(`wheel/${w.id}: valid illustration`, isIllustrationId(w.illustration) && w.action.length > 10);
+  }
+}
 
 /* 8. Известни грешки не бива да се връщат; без латински букви в думи на кирилица */
 const files: string[] = [];

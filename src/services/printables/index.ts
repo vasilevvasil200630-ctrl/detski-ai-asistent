@@ -2,21 +2,33 @@ import { KG } from '../../config/kindergarten';
 import { AGE_GROUP_STANDARDS, DIRECTION_STANDARDS, naredba5PromptRules } from '../naredba5';
 import { BDP, bdpPromptRules } from '../bdp';
 import type { AgeGroup, LessonDirection } from '../../types';
-import { ANSWER_MAX, answersWithDots, buildDemoWorksheet, buildStyledWorksheet, countPrompt, kindTask } from './worksheets';
+import { ANSWER_MAX, answersWithDots, buildDemoWorksheet, buildStyledWorksheet, buildWorksheetFromKinds, countPrompt, kindTask } from './worksheets';
 import { themeFor, themeStems, topicRule } from './themes';
-import { HALF_SHAPE_IDS, solveMaze } from './drawings';
+import {
+  COLOR_CODE_IDS,
+  COLOR_CODE_SCENES,
+  CONNECT_DOTS_IDS,
+  CONNECT_DOTS_SHAPES,
+  HALF_SHAPE_IDS,
+  SHAPE_FIND_IDS,
+  SHAPE_FIND_SCENES,
+  isDrawnKind,
+  solveMaze,
+} from './drawings';
+import { ILLUSTRATION_BY_ID, POSTER_BY_ID, isIllustrationId } from './illustrations';
 import { buildDemoVerses } from './verses';
 import { buildDemoLetter, letterSignature } from './letters';
 import {
   LETTER_LABELS,
   VERSES_LABELS,
+  type DiffCell,
   type ParentLetter,
   type Pic,
   type Printable,
   type PrintableRequest,
   type SheetKind,
+  type TraceShape,
   type VersesSheet,
-  type DiffCell,
   type Worksheet,
   type WorksheetTask,
 } from './types';
@@ -27,9 +39,13 @@ export * from './types';
 
 export function buildDemoPrintable(req: PrintableRequest): Printable {
   if (req.type === 'worksheet') {
-    return req.style && req.style !== 'mixed'
-      ? buildStyledWorksheet(req.ageGroup, req.direction, req.topic, req.style)
-      : buildDemoWorksheet(req.ageGroup, req.direction, req.topic);
+    if (req.style === 'custom' && req.kinds && req.kinds.length > 0) {
+      return buildWorksheetFromKinds(req.ageGroup, req.direction, req.topic, req.kinds);
+    }
+    if (req.style && req.style !== 'mixed' && req.style !== 'custom') {
+      return buildStyledWorksheet(req.ageGroup, req.direction, req.topic, req.style);
+    }
+    return buildDemoWorksheet(req.ageGroup, req.direction, req.topic);
   }
   if (req.type === 'verses') return buildDemoVerses(req.ageGroup, req.kind, req.topic);
   return buildDemoLetter(req);
@@ -37,23 +53,47 @@ export function buildDemoPrintable(req: PrintableRequest): Printable {
 
 /* ───────────────────────── Промпт към модела ───────────────────────── */
 
-export const SHEET_KIND_ORDER: SheetKind[] = ['count', 'match', 'odd', 'sequence', 'trace', 'sound', 'draw', 'maze', 'differences', 'half'];
+export const SHEET_KIND_ORDER: SheetKind[] = [
+  'count',
+  'compare',
+  'match',
+  'shadow',
+  'odd',
+  'sequence',
+  'trace',
+  'sound',
+  'draw',
+  'maze',
+  'differences',
+  'half',
+  'connect_dots',
+  'color_code',
+  'size_order',
+  'shape_find',
+];
 
 /** Формата на всеки вид задача за модела (един ред на вид). */
 export const SHEET_KIND_SPECS: Record<SheetKind, string> = {
-  count: "\"count\": {\"kind\":\"count\",\"prompt\":\"…\",\"groups\":[{\"pic\":{\"e\":\"🍎\",\"w\":\"ябълка\"},\"count\":3}]} — 3–4 групи; в I–II група отговорът е карта с точки, не цифра",
-  match: "\"match\": {\"kind\":\"match\",\"prompt\":\"Свържи …\",\"pairs\":[{\"left\":{\"e\":\"🐇\",\"w\":\"заек\"},\"right\":{\"e\":\"🥕\",\"w\":\"морков\"}}]} — 3–4 двойки, дясната колона ще се разбърка автоматично",
-  odd: "\"odd\": {\"kind\":\"odd\",\"prompt\":\"Огради излишното.\",\"rows\":[{\"items\":[4 картинки],\"odd\":индекс на излишната 0–3}]} — 2–3 реда",
-  sequence: "\"sequence\": {\"kind\":\"sequence\",\"prompt\":\"Продължи редицата.\",\"pattern\":[2–3 картинки]}",
-  trace: "\"trace\": {\"kind\":\"trace\",\"prompt\":\"…\",\"shape\":\"line|arches|wave|zigzag|loops\",\"start\":{картинка},\"end\":{картинка}} — подготовка за писане",
-  sound: "\"sound\": {\"kind\":\"sound\",\"prompt\":\"Огради картинките, които започват със звука „С“.\",\"sound\":\"С\",\"pics\":[6 картинки]} — само за IV група; без думи, които започват с я, ю, щ",
-  draw: "\"draw\": {\"kind\":\"draw\",\"prompt\":\"Нарисувай …\"}",
-  // Рисуваните задачи се правят от вградения двигател — моделът не ги получава
+  count: '"count": {"kind":"count","prompt":"…","groups":[{"pic":{"e":"🍎","w":"ябълка"},"count":3}]} — 3–4 групи; в I–II група отговорът е карта с точки, не цифра',
+  match: '"match": {"kind":"match","prompt":"Свържи …","pairs":[{"left":{"e":"🐇","w":"заек"},"right":{"e":"🥕","w":"морков"}}]} — 3–4 двойки, дясната колона ще се разбърка автоматично',
+  odd: '"odd": {"kind":"odd","prompt":"Огради излишното.","rows":[{"items":[4 картинки],"odd":индекс на излишната 0–3}]} — 2–3 реда',
+  sequence: '"sequence": {"kind":"sequence","prompt":"Продължи редицата.","pattern":[2–3 картинки]}',
+  trace: '"trace": {"kind":"trace","prompt":"…","shape":"line|arches|wave|zigzag|loops|castle|spiral","start":{картинка},"end":{картинка}} — подготовка за писане',
+  sound: '"sound": {"kind":"sound","prompt":"Огради картинките, които започват със звука „С“.","sound":"С","pics":[6 картинки]} — само за IV група; без думи, които започват с я, ю, щ',
+  draw: '"draw": {"kind":"draw","prompt":"Нарисувай …"}',
+  // Рисуваните и структурните задачи се генерират точно от вградения двигател
   maze: '',
   differences: '',
   half: '',
+  compare: '',
+  shadow: '',
+  connect_dots: '',
+  color_code: '',
+  size_order: '',
+  shape_find: '',
 };
 
+const MODEL_ONLY_KINDS = SHEET_KIND_ORDER.filter((k) => !isDrawnKind(k));
 
 function directionText(d: LessonDirection): string {
   return d === 'bdp' ? `${BDP.label} (интегрирано в „Околен свят“)` : `${DIRECTION_STANDARDS[d].label} (ядра: ${DIRECTION_STANDARDS[d].cores.join(', ')})`;
@@ -72,7 +112,7 @@ ${topicRule(req.topic)}
 Децата не четат — условията са кратки, за да ги прочете учителят. Картинките са ЕДНО емоджи всяка (без текст), с дума за учителя.
 Числата в задачите за броене са от 1 до ${ANSWER_MAX[req.ageGroup]}${answersWithDots(req.ageGroup) ? ' (децата още не познават цифрите — отговорът е брой точки)' : ''}. Брой задачи: ${req.ageGroup === '1' || req.ageGroup === '2' ? 3 : 4}, различни по вид.
 Видове задачи (поле "kind"):
-${SHEET_KIND_ORDER.map((k) => `- ${SHEET_KIND_SPECS[k]}`).join('\n')}
+${MODEL_ONLY_KINDS.map((k) => `- ${SHEET_KIND_SPECS[k]}`).join('\n')}
 Върни САМО валиден JSON (без markdown): {"title":"…","tasks":[…],"teacherNote":"цел по Наредба № 5 и отговорите"}`;
   }
 
@@ -103,6 +143,7 @@ ${req.kind === 'riddles' ? 'Попълни "riddles", а "pieces" остави �
 /* ───────────────────────── Проверка на отговора ───────────────────────── */
 
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|[🔴🟡🟢🔵🟥🔺🔶]/u;
+const TRACE_SHAPES: readonly TraceShape[] = ['line', 'arches', 'wave', 'zigzag', 'loops', 'spiral', 'castle'];
 
 function str(v: unknown, max = 400): string {
   return typeof v === 'string' ? v.trim().slice(0, max) : typeof v === 'number' ? String(v) : '';
@@ -139,7 +180,6 @@ export function normalizeTask(raw: unknown, age: AgeGroup): WorksheetTask | null
         .map((g) => ({ pic: pic(obj(g).pic), count: Math.round(Number(obj(g).count)) }))
         .filter((g): g is { pic: Pic; count: number } => !!g.pic && g.count >= 1 && g.count <= max)
         .slice(0, 4);
-      // Условието е наше: точки за I–II група, число за III–IV група
       return groups.length >= 2 ? { kind: 'count', prompt: countPrompt(age), groups, max, ...(answersWithDots(age) ? { dots: true } : {}) } : null;
     }
     case 'match': {
@@ -167,8 +207,7 @@ export function normalizeTask(raw: unknown, age: AgeGroup): WorksheetTask | null
       return pattern.length >= 2 ? { kind: 'sequence', prompt, pattern, repeat: 2 } : null;
     }
     case 'trace': {
-      const shapes = ['line', 'arches', 'wave', 'zigzag', 'loops'] as const;
-      const shape = shapes.find((s) => s === t.shape) ?? 'wave';
+      const shape = TRACE_SHAPES.find((s) => s === t.shape) ?? 'wave';
       const start = pic(t.start);
       const end = pic(t.end);
       return start && end ? { kind: 'trace', prompt, shape, start, end } : null;
@@ -193,10 +232,10 @@ function savedCell(v: unknown): DiffCell {
   return c ? { ...c, ...(obj(v).big === true ? { big: true } : {}) } : null;
 }
 
-/** Лабиринт, „Открий разликите“ и „Дорисувай половината“ от записан лист (библиотеката, комплекта). */
+/** Всички рисувани/структурни задачи от записан лист (библиотеката, комплекта). */
 export function savedDrawnTask(raw: unknown): WorksheetTask | null {
   const t = obj(raw);
-  const prompt = str(t.prompt, 200);
+  const prompt = str(t.prompt, 240);
   if (!prompt) return null;
   const size = (v: unknown, max: number) => {
     const n = Math.round(Number(v));
@@ -224,19 +263,58 @@ export function savedDrawnTask(raw: unknown): WorksheetTask | null {
     const shape = HALF_SHAPE_IDS.find((s) => s === t.shape);
     return shape ? { kind: 'half', prompt, shape, mode: t.mode === 'trace' ? 'trace' : 'grid' } : null;
   }
+  if (t.kind === 'compare') {
+    const target = t.target === 'less' ? 'less' : 'more';
+    const rows = arr(t.rows)
+      .map((r) => {
+        const ro = obj(r);
+        const p = pic(ro.pic);
+        const left = Math.round(Number(ro.left));
+        const right = Math.round(Number(ro.right));
+        return p && left >= 1 && left <= 10 && right >= 1 && right <= 10 && left !== right ? { pic: p, left, right } : null;
+      })
+      .filter((x): x is { pic: Pic; left: number; right: number } => !!x)
+      .slice(0, 4);
+    return rows.length ? { kind: 'compare', prompt, target, rows } : null;
+  }
+  if (t.kind === 'shadow') {
+    const left = arr(t.left).filter(isIllustrationId).slice(0, 5);
+    const right = arr(t.right).filter(isIllustrationId).slice(0, 5);
+    return left.length >= 2 && left.length === right.length ? { kind: 'shadow', prompt, left, right } : null;
+  }
+  if (t.kind === 'connect_dots') {
+    const shape = CONNECT_DOTS_IDS.find((s) => s === t.shape);
+    return shape ? { kind: 'connect_dots', prompt, shape, numbered: t.numbered === true } : null;
+  }
+  if (t.kind === 'color_code') {
+    const scene = COLOR_CODE_IDS.find((s) => s === t.scene);
+    return scene ? { kind: 'color_code', prompt, scene, dots: t.dots === true } : null;
+  }
+  if (t.kind === 'size_order') {
+    if (!isIllustrationId(t.item)) return null;
+    const order = arr(t.order)
+      .map((v) => Math.round(Number(v)))
+      .filter((n) => n >= 1 && n <= 5)
+      .slice(0, 5);
+    return order.length >= 3 ? { kind: 'size_order', prompt, item: t.item, order, direction: t.direction === 'desc' ? 'desc' : 'asc' } : null;
+  }
+  if (t.kind === 'shape_find') {
+    const scene = SHAPE_FIND_IDS.find((s) => s === t.scene);
+    return scene ? { kind: 'shape_find', prompt, scene, includeRect: t.includeRect === true, countBox: t.countBox === true } : null;
+  }
   return null;
 }
 
-/** Слива отговора на модела с вградения резултат: невалидното се взима от `fallback`. */
 /** Всички картинки в задача — за проверката дали е по темата. */
 function taskPics(t: WorksheetTask): Pic[] {
   switch (t.kind) {
     case 'count':
       return t.groups.map((g) => g.pic);
+    case 'compare':
+      return t.rows.map((r) => r.pic);
     case 'match':
       return t.pairs.flatMap((p) => [p.left, p.right]);
     case 'odd':
-      // Излишната картинка по замисъл е извън темата — гледат се останалите
       return t.rows.flatMap((r) => r.items.filter((_, i) => i !== r.odd));
     case 'sequence':
       return t.pattern;
@@ -255,16 +333,14 @@ function taskPics(t: WorksheetTask): Pic[] {
  */
 export function taskOnTopic(task: WorksheetTask, topic: string): boolean {
   const theme = themeFor(topic);
-  // Без разпозната тема („Моята група“) не се гадае — задачата от модела остава
   if (theme.id === 'default') return true;
   const words = topic.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length >= 4).map((w) => w.slice(0, -1));
   const stems = [...themeStems(theme), ...words];
-  if (task.kind === 'draw' || task.kind === 'maze' || task.kind === 'differences' || task.kind === 'half') return true;
+  if (task.kind === 'draw' || isDrawnKind(task.kind)) return true;
   const emojis = theme.pics.map((x) => x.e);
   const pics = taskPics(task);
   if (task.kind === 'sound') return pics.some((x) => emojis.some((e) => x.e.includes(e)) || stems.some((st) => x.w.toLowerCase().startsWith(st)));
   const hits = pics.filter((x) => emojis.some((e) => x.e.includes(e)) || stems.some((st) => x.w.toLowerCase().startsWith(st)));
-  // Повечето картинки (без числата и точките в „свържи с броя“) са от темата
   const real = pics.filter((x) => !/^[\d●]+$/u.test(x.e));
   return real.length === 0 || hits.length * 2 >= real.length || stems.some((st) => task.prompt.toLowerCase().includes(st));
 }
@@ -274,7 +350,6 @@ export function normalizePrintable(raw: unknown, req: PrintableRequest, fallback
   if (req.type === 'worksheet' && fallback.type === 'worksheet') {
     const fromModel = arr(o.tasks).map((t) => normalizeTask(t, req.ageGroup)).filter((t): t is WorksheetTask => !!t).slice(0, 4);
     if (fromModel.length < 2) throw new Error('Работният лист няма достатъчно валидни задачи');
-    // Задача извън темата се заменя със същия вид задача от вградения генератор — по темата
     const tasks = fromModel.map((t, i) => (taskOnTopic(t, req.topic) ? t : (kindTask(t.kind, req.ageGroup, req.direction, req.topic) ?? fallback.tasks[i] ?? t)));
     const ws: Worksheet = { ...fallback, title: str(o.title, 120) || fallback.title, tasks, teacherNote: str(o.teacherNote, 800) || fallback.teacherNote };
     return ws;
@@ -320,7 +395,9 @@ export function printableToText(p: Printable): string {
         const pics = (list: Pic[]) => list.map((x) => x.e).join(' ');
         let body = '';
         if (t.kind === 'count') body = t.groups.map((g) => g.pic.e.repeat(g.count)).join('   ');
+        if (t.kind === 'compare') body = t.rows.map((r) => `${r.pic.e.repeat(r.left)}  |  ${r.pic.e.repeat(r.right)}`).join('\n   ');
         if (t.kind === 'match') body = t.pairs.map((pr) => `${pr.left.e} — ${pr.right.e}`).join('   ');
+        if (t.kind === 'shadow') body = `Картинки и сенки: ${t.left.map((id) => ILLUSTRATION_BY_ID[id]?.label ?? id).join(', ')}`;
         if (t.kind === 'odd') body = t.rows.map((r) => pics(r.items)).join(' | ');
         if (t.kind === 'sequence') body = `${pics(t.pattern)} ${pics(t.pattern)} …`;
         if (t.kind === 'trace') body = `${t.start.e} ┈┈┈┈ ${t.end.e}`;
@@ -330,12 +407,34 @@ export function printableToText(p: Printable): string {
           const row = (cells: DiffCell[]) => cells.map((c) => c?.e ?? '·').join(' ');
           body = `${row(t.left)}   |   ${row(t.right)}`;
         }
-        if (t.kind === 'half') body = '(рисунката е в листа за печат)';
+        if (t.kind === 'half') body = '(симетричната рисунка е в листа за печат)';
+        if (t.kind === 'connect_dots') body = `(рисунка по точки: ${CONNECT_DOTS_SHAPES[t.shape]?.name ?? t.shape})`;
+        if (t.kind === 'color_code') body = `(сцена за оцветяване по код: ${COLOR_CODE_SCENES[t.scene]?.title ?? t.scene})`;
+        if (t.kind === 'size_order') body = `(картинки за изрязване и подреждане: ${ILLUSTRATION_BY_ID[t.item]?.label ?? t.item})`;
+        if (t.kind === 'shape_find') body = `(геометрични фигури: ${SHAPE_FIND_SCENES[t.scene]?.title ?? t.scene})`;
         return `${i + 1}. ${t.prompt}${body ? `\n   ${body}` : ''}`;
       }),
       '',
       `За учителя: ${p.teacherNote}`,
     ].join('\n');
+  }
+  if (p.type === 'coloring') {
+    const names = p.items.map((id) => ILLUSTRATION_BY_ID[id]?.label ?? id).join(', ');
+    return [
+      p.title,
+      '',
+      `Картинки за оцветяване (${p.layout} на лист А4): ${names}.`,
+      p.subtitle ? p.subtitle : 'Отворете изгледа за печат, за да принтирате контурните изображения.',
+    ].join('\n');
+  }
+  if (p.type === 'cards') {
+    const modeLabel = p.variant === 'memory' ? 'Игра „Мемори“ (по 2 еднакви карти)' : p.variant === 'shadows' ? 'Карти и сенки за свързване' : 'Нагледни демонстрационни карти';
+    const names = p.items.map((id) => ILLUSTRATION_BY_ID[id]?.label ?? id).join(', ');
+    return [p.title, '', `${modeLabel} (${p.perPage} на лист А4): ${names}.`, 'Отворете изгледа за печат, за да изрежете и ламинирате картите.'].join('\n');
+  }
+  if (p.type === 'poster') {
+    const meta = POSTER_BY_ID[p.posterId];
+    return [p.title, '', meta ? `${meta.subtitle} — ${meta.description}` : 'Образователно табло А4 за групата.', 'Отворете изгледа за печат, за да принтирате таблото на цял лист А4.'].join('\n');
   }
   if (p.type === 'verses') {
     const pieces = p.pieces.map((x) => [x.title, ...x.lines].filter(Boolean).join('\n'));
@@ -357,7 +456,7 @@ export function printableToText(p: Printable): string {
 
 export function isPrintable(v: unknown): v is Printable {
   const t = obj(v).type;
-  return t === 'worksheet' || t === 'verses' || t === 'letter';
+  return t === 'worksheet' || t === 'coloring' || t === 'cards' || t === 'poster' || t === 'verses' || t === 'letter';
 }
 
 export { VERSES_LABELS, LETTER_LABELS };

@@ -242,7 +242,7 @@ function savedTask(raw: unknown, age: AgeGroup): WorksheetTask | null {
       return pattern.length >= 2 ? { kind: 'sequence', prompt, pattern, repeat: 2 } : null;
     }
     case 'trace': {
-      const shapes = ['line', 'arches', 'wave', 'zigzag', 'loops'] as const;
+      const shapes = ['line', 'arches', 'wave', 'zigzag', 'loops', 'spiral', 'castle'] as const;
       const shape = shapes.find((x) => x === t.shape) ?? 'wave';
       const start = savedPic(t.start);
       const end = savedPic(t.end);
@@ -258,6 +258,12 @@ function savedTask(raw: unknown, age: AgeGroup): WorksheetTask | null {
     case 'maze':
     case 'differences':
     case 'half':
+    case 'compare':
+    case 'shadow':
+    case 'connect_dots':
+    case 'color_code':
+    case 'size_order':
+    case 'shape_find':
       return savedDrawnTask(raw);
     default:
       return null;

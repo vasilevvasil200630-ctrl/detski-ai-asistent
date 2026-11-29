@@ -2,15 +2,21 @@ import { KG, KG_SIGNATURE } from "@/config/kindergarten";
 import type { ParentLetter, Pic, Printable, VersesSheet, Worksheet, WorksheetTask } from "@/services/printables";
 import { AGE_SHORT } from "@/services/materialText";
 import { DifferencesView, HalfView, MazeView } from "./DrawnTasks";
+import { ColorCodeView, CompareView, ConnectDotsView, ShadowView, ShapeFindView, SizeOrderView } from "./ExtraTasks";
+import { ColoringSheetView, PosterSheetView, VisualCardsSheetView } from "./VisualSheets";
 
 /**
- * Листът за печат (A4): работен лист, стихчета/гатанки или писмо до родителите.
+ * Листът за печат (A4): работен лист, картинки за оцветяване, нагледни карти,
+ * образователно табло, стихчета/гатанки или писмо до родителите.
  * Същият компонент се ползва в прегледа на „Материали за печат“ и в /print/[id].
  */
 export function PrintableSheet({ item }: { item: Printable }) {
   return (
     <article className="print-sheet mx-auto w-full max-w-[210mm] bg-white p-6 text-slate-900 shadow-sm ring-1 ring-slate-200 sm:p-10">
       {item.type === "worksheet" && <WorksheetSheet ws={item} />}
+      {item.type === "coloring" && <ColoringSheetView sheet={item} />}
+      {item.type === "cards" && <VisualCardsSheetView sheet={item} />}
+      {item.type === "poster" && <PosterSheetView poster={item} />}
       {item.type === "verses" && <VersesView v={item} />}
       {item.type === "letter" && <LetterView l={item} />}
     </article>
@@ -42,8 +48,12 @@ const TRACE_PATHS: Record<Extract<WorksheetTask, { kind: "trace" }>["shape"], st
   arches: "M10 55 Q50 5 90 55 Q130 5 170 55 Q210 5 250 55 Q290 5 330 55 Q370 5 410 55 Q450 5 490 55",
   wave: "M10 40 Q40 5 70 40 T130 40 T190 40 T250 40 T310 40 T370 40 T430 40 T490 40",
   zigzag: "M10 60 L45 15 L80 60 L115 15 L150 60 L185 15 L220 60 L255 15 L290 60 L325 15 L360 60 L395 15 L430 60 L465 15 L490 45",
+  castle:
+    "M10 58 L50 58 L50 18 L95 18 L95 58 L140 58 L140 18 L185 18 L185 58 L230 58 L230 18 L275 18 L275 58 L320 58 L320 18 L365 18 L365 58 L410 58 L410 18 L455 18 L455 58 L490 58",
   loops:
     "M10 50 C30 50 40 15 55 15 C70 15 70 45 55 45 C40 45 60 50 90 50 C110 50 120 15 135 15 C150 15 150 45 135 45 C120 45 140 50 170 50 C190 50 200 15 215 15 C230 15 230 45 215 45 C200 45 220 50 250 50 C270 50 280 15 295 15 C310 15 310 45 295 45 C280 45 300 50 330 50 C350 50 360 15 375 15 C390 15 390 45 375 45 C360 45 380 50 410 50 C430 50 440 15 455 15 C470 15 470 45 455 45 C440 45 460 50 490 50",
+  spiral:
+    "M15 40 C20 15 55 10 65 35 C72 52 48 60 42 46 C38 36 52 30 58 40 C75 62 115 62 130 35 C140 15 175 12 185 35 C192 52 168 60 162 46 C158 36 172 30 178 40 C195 62 235 62 250 35 C260 15 295 12 305 35 C312 52 288 60 282 46 C278 36 292 30 298 40 C315 62 355 62 370 35 C380 15 415 12 425 35 C432 52 408 60 402 46 C398 36 412 30 418 40 C435 58 465 55 488 38",
 };
 
 function TaskBody({ task, compact }: { task: WorksheetTask; compact?: boolean }) {
@@ -170,6 +180,18 @@ function TaskBody({ task, compact }: { task: WorksheetTask; compact?: boolean })
       return <DifferencesView task={task} compact={compact} />;
     case "half":
       return <HalfView task={task} compact={compact} />;
+    case "compare":
+      return <CompareView task={task} compact={compact} />;
+    case "shadow":
+      return <ShadowView task={task} compact={compact} />;
+    case "connect_dots":
+      return <ConnectDotsView task={task} compact={compact} />;
+    case "color_code":
+      return <ColorCodeView task={task} compact={compact} />;
+    case "size_order":
+      return <SizeOrderView task={task} compact={compact} />;
+    case "shape_find":
+      return <ShapeFindView task={task} compact={compact} />;
   }
 }
 

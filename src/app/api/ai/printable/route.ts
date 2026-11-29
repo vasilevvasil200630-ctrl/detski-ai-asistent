@@ -11,13 +11,35 @@ export const maxDuration = 60;
 const AGE = z.enum(["1", "2", "3", "4"]);
 const TOPIC = z.string().trim().max(120).default("");
 
+const SHEET_KIND = z.enum([
+  "count",
+  "compare",
+  "match",
+  "shadow",
+  "odd",
+  "sequence",
+  "trace",
+  "sound",
+  "draw",
+  "maze",
+  "differences",
+  "half",
+  "connect_dots",
+  "color_code",
+  "size_order",
+  "shape_find",
+]);
+
 const Params = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("worksheet"),
     ageGroup: AGE,
     direction: z.enum(["bel", "world", "math", "art", "music", "construct", "pe", "bdp"]),
     topic: TOPIC,
-    style: z.enum(["mixed", "maze", "differences", "half"]).default("mixed"),
+    style: z
+      .enum(["mixed", "custom", "trace", "maze", "differences", "half", "connect_dots", "color_code", "shadow", "cut_sort"])
+      .default("mixed"),
+    kinds: z.array(SHEET_KIND).max(4).optional(),
   }),
   z.object({ type: z.literal("verses"), ageGroup: AGE, kind: z.enum(["poem", "riddles", "counting", "tongue"]), topic: TOPIC }),
   z.object({
