@@ -422,6 +422,8 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
     });
   };
 
+  const supportsAiForm = style === "half" || style === "connect_dots" || style === "color_code" || style === "cut_sort";
+
   const worksheetParams = useMemo<WorksheetParams | undefined>(() => {
     const p: WorksheetParams = {};
     if (style === "half" && halfShape) p.halfShape = halfShape;
@@ -429,9 +431,9 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
     if (style === "color_code" && colorScene) p.colorScene = colorScene;
     if ((style === "cut_sort" || style === "shadow") && sizeItem) p.sizeItem = sizeItem;
     if (style === "cut_sort" && shapeScene) p.shapeScene = shapeScene;
-    if (customWorksheetSubject.trim()) p.customSubject = customWorksheetSubject.trim();
+    if (supportsAiForm && customWorksheetSubject.trim()) p.customSubject = customWorksheetSubject.trim();
     return Object.keys(p).length ? p : undefined;
-  }, [style, halfShape, connectShape, colorScene, sizeItem, shapeScene, customWorksheetSubject]);
+  }, [style, supportsAiForm, halfShape, connectShape, colorScene, sizeItem, shapeScene, customWorksheetSubject]);
 
   const request = useMemo<PrintableRequest | null>(() => {
     if (tab === "worksheet") {
@@ -490,7 +492,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
 
   /** Преглед в реално време на точно разпознатата фигура/сцена преди генериране на работния лист */
   const worksheetLiveMatch = useMemo<{ kind: "builtin" | "ai"; label: string } | null>(() => {
-    const subject = customWorksheetSubject.trim() || topic.trim();
+    const subject = (supportsAiForm ? customWorksheetSubject.trim() : "") || topic.trim();
     if (style === "half") {
       if (halfShape) return { kind: "builtin", label: `Вградена симетрична фигура: „${HALF_SHAPES[halfShape].name}“` };
       if (!subject) return null;
@@ -540,7 +542,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
       return null;
     }
     return null;
-  }, [style, halfShape, connectShape, colorScene, sizeItem, customWorksheetSubject, topic]);
+  }, [style, supportsAiForm, halfShape, connectShape, colorScene, sizeItem, customWorksheetSubject, topic]);
 
   const applyExactBuiltinColoring = (id: IllustrationId) => {
     const meta = ILLUSTRATION_BY_ID[id];
@@ -752,7 +754,6 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
 
   const saveDirection: LessonDirection | null = activePrintable?.type === "worksheet" ? activePrintable.direction : null;
   const customKindsMissing = tab === "worksheet" && style === "custom" && customKinds.filter((k) => availableCustomKinds.includes(k)).length === 0;
-  const supportsAiForm = style === "half" || style === "connect_dots" || style === "color_code" || style === "cut_sort";
 
   return (
     <section className="space-y-6">

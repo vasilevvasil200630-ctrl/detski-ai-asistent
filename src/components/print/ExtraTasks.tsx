@@ -469,7 +469,7 @@ function ColorCodeArt({ scene, dots }: { scene: ColorCodeSceneId; dots: boolean 
           <path d="M64 82 L196 82 C204 82 208 88 208 98 L208 118 L64 118 Z" {...S} />
           <CodeBadge x={154} y={100} code={3} dots={dots} />
           {/* Комин (3) */}
-          <rect x="174" y="54" width="14" height="28" rx="2" {...S} />
+          <rect x="170" y="54" width="22" height="28" rx="3" {...S} />
           <CodeBadge x={181} y={68} code={3} dots={dots} />
           {/* Колела (2) */}
           <circle cx="88" cy="118" r="30" {...S} />

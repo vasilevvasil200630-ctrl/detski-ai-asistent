@@ -162,17 +162,17 @@ export const KINDERGARTEN_ART = {
 
   scissors: ({ f, ink, sw, sil }) => (
     <>
-      {/* Остриета със заоблени детски върхове */}
-      <path d="M56 62 L24 22 C20 18 28 14 34 20 L66 56 Z" fill={f("#cbd5e1")} stroke={ink} strokeWidth={sw} />
-      <path d="M64 62 L96 22 C100 18 92 14 86 20 L54 56 Z" fill={f("#e2e8f0")} stroke={ink} strokeWidth={sw} />
+      {/* Остриета със заоблени детски върхове, свързани към дръжките */}
+      <path d="M46 72 L24 22 C22 17 29 14 35 20 L66 56 L54 74 Z" fill={f("#cbd5e1")} stroke={ink} strokeWidth={sw} />
+      <path d="M74 72 L96 22 C98 17 91 14 85 20 L54 56 L66 74 Z" fill={f("#e2e8f0")} stroke={ink} strokeWidth={sw} />
       {/* Дръжки */}
-      <circle cx="38" cy="86" r="16" fill={f("#ef4444")} stroke={ink} strokeWidth={sw} />
-      <circle cx="82" cy="86" r="16" fill={f("#ef4444")} stroke={ink} strokeWidth={sw} />
+      <circle cx="40" cy="84" r="16" fill={f("#ef4444")} stroke={ink} strokeWidth={sw} />
+      <circle cx="80" cy="84" r="16" fill={f("#ef4444")} stroke={ink} strokeWidth={sw} />
       {!sil && (
         <>
-          <circle cx="38" cy="86" r="7" fill="#ffffff" stroke={ink} strokeWidth={2.4} />
-          <circle cx="82" cy="86" r="7" fill="#ffffff" stroke={ink} strokeWidth={2.4} />
-          <circle cx="60" cy="56" r="4" fill={f("#facc15")} stroke={ink} strokeWidth={2} />
+          <circle cx="40" cy="84" r="7" fill="#ffffff" stroke={ink} strokeWidth={2.4} />
+          <circle cx="80" cy="84" r="7" fill="#ffffff" stroke={ink} strokeWidth={2.4} />
+          <circle cx="60" cy="54" r="4" fill={f("#facc15")} stroke={ink} strokeWidth={2} />
         </>
       )}
     </>

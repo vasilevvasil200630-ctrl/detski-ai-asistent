@@ -592,8 +592,8 @@ export const ANIMALS_ART = {
       <ellipse cx="60" cy="74" rx="30" ry="20" fill={f("#ef4444")} stroke={ink} strokeWidth={sw} />
       <line x1="48" y1="54" x2="46" y2="42" stroke={ink} strokeWidth={sw} />
       <line x1="72" y1="54" x2="74" y2="42" stroke={ink} strokeWidth={sw} />
-      <circle cx="46" cy="40" r="5" fill="#ffffff" stroke={ink} strokeWidth={2.2} />
-      <circle cx="74" cy="40" r="5" fill="#ffffff" stroke={ink} strokeWidth={2.2} />
+      <circle cx="46" cy="40" r="5" fill={f("#ffffff")} stroke={ink} strokeWidth={2.2} />
+      <circle cx="74" cy="40" r="5" fill={f("#ffffff")} stroke={ink} strokeWidth={2.2} />
       {!sil && (
         <>
           <circle cx="46" cy="40" r="2" fill={eye} />

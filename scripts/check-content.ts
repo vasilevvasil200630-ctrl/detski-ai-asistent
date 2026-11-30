@@ -351,18 +351,30 @@ for (const id of ['treti-mart', '24-mai', 'levski', 'botev', 'nezavisimost', 'bu
     ok(`exact132/${ill.id}: shadow includes exact item`, sh?.kind === 'shadow' && sh.left.includes(ill.id), sh?.kind === 'shadow' ? sh.left.join(',') : 'none');
   }
 
-  // Защита срещу грешно поднизово съвпадение („рак“ в „трактор“/„ракета“, „кола“ в „пожарна кола“/„шоколад“, „мор“ в „морков“)
+  // Защита срещу грешно поднизово/производно съвпадение и проверка на членувани форми
   const TRICKY_EXACT: [string, string | null][] = [
     ['трактор', 'tractor'],
+    ['тракторът', 'tractor'],
     ['ракета', 'rocket'],
     ['пожарна кола', 'firetruck'],
     ['полицейска кола', 'police_car'],
     ['морско конче', 'seahorse'],
+    ['конят', 'horse'],
+    ['коня', 'horse'],
+    ['снежният човек', 'snowman'],
+    ['снежния човек', 'snowman'],
+    ['въздушния балон', 'hot_air_balloon'],
+    ['въздушният балон', 'hot_air_balloon'],
     ['четка за зъби', 'toothbrush'],
     ['балон с горещ въздух', 'hot_air_balloon'],
+    ['пътека зебра', 'crosswalk'],
     ['динозавър', 'dinosaur'],
     ['кокиче', 'snowdrop'],
     ['шоколад', null],
+    ['пожарникар', null],
+    ['рибар', null],
+    ['пчелар', null],
+    ['зебра', null],
   ];
   for (const [q, expected] of TRICKY_EXACT) {
     const got = findExactIllustration(q)?.id ?? null;

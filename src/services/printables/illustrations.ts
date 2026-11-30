@@ -292,7 +292,7 @@ export const ILLUSTRATIONS: IllustrationMeta[] = [
   { id: 'airplane', label: 'Самолет', category: 'transport', aliases: ['самолет', 'самолетче', 'самолети'], themes: ['transport'], keywords: ['въздушен транспорт', 'небе', 'пътуване'], emoji: '✈️' },
   { id: 'helicopter', label: 'Хеликоптер', category: 'transport', aliases: ['хеликоптер', 'вертолет'], themes: ['transport'], keywords: ['въздушен транспорт', 'небе', 'летене'], emoji: '🚁' },
   { id: 'hot_air_balloon', label: 'Въздушен балон', category: 'transport', aliases: ['въздушен балон', 'балон с горещ въздух'], themes: ['transport', 'summer'], keywords: ['небе', 'приключение', 'пътуване'], emoji: '🎈' },
-  { id: 'crosswalk', label: 'Пешеходна пътека', category: 'transport', aliases: ['пешеходна пътека', 'зебра', 'знак бдп'], themes: ['transport'], keywords: ['бдп', 'пресичане', 'улица', 'безопасност'], emoji: '🚸' },
+  { id: 'crosswalk', label: 'Пешеходна пътека', category: 'transport', aliases: ['пешеходна пътека', 'пътека зебра', 'пешеходна зебра', 'знак бдп'], themes: ['transport'], keywords: ['бдп', 'пресичане', 'улица', 'безопасност'], emoji: '🚸' },
 
   /* ──────────────── 5. СВЯТ, ДОМ И КОСМОС (11) ──────────────── */
   { id: 'house', label: 'Къщичка', category: 'world', aliases: ['къщичка', 'къща', 'дом', 'къщи'], themes: ['home', 'farm'], keywords: ['семейство', 'село', 'град'], emoji: '🏠' },
@@ -355,9 +355,74 @@ const normBg = (s: string) => s.trim().toLowerCase().replace(/ѝ/g, 'и');
 const tokenizeBg = (s: string) => normBg(s).split(/[^\p{L}0-9]+/u).filter(Boolean);
 
 /**
+ * Граматически окончания за членуване и множествено число в българския език —
+ * позволяват „тракторът“, „конят“, „снежният човек“, „въздушния балон“,
+ * но НЕ допускат производни професии/други думи („пожарникар“, „рибар“, „пчелар“, „часовникар“).
+ */
+const BG_CONS_ENDINGS = new Set([
+  '', 'а', 'ът', 'я', 'ят', 'и', 'ите', 'ове', 'овете', 'еве', 'евете', 'е', 'те', 'че', 'чета', 'чето', 'четата', 'це', 'цето',
+]);
+const BG_FEM_ENDINGS = new Set([
+  'а', 'я', 'ата', 'ята', 'и', 'ите', 'е', 'ичка', 'ички', 'ичката', 'ичките', 'ка', 'ки', 'ката', 'ките', 'че', 'чета', 'чето', 'четата',
+]);
+const BG_NEUT_ENDINGS = new Set([
+  'о', 'е', 'ото', 'ето', 'а', 'ата', 'я', 'ята', 'та', 'тата', 'ца', 'цата', 'ета', 'етата', 'енце', 'енцето', 'енца', 'енцата', 'и', 'ите',
+]);
+const BG_ADJ_ENDINGS = new Set([
+  '', 'а', 'о', 'и', 'ия', 'ият', 'ата', 'ото', 'ите', 'я', 'ят', 'та', 'то',
+]);
+
+function matchesBgInflection(word: string, base: string): boolean {
+  if (word === base) return true;
+  if (base.length < 3 || word.length < base.length - 1) return false;
+
+  // Прилагателни с изпадащо „е“ („снежен“ → „снежният“, „въздушен“ → „въздушния“, „приказен“ → „приказният“)
+  if (base.length >= 5 && base.endsWith('ен')) {
+    const adjRoot = `${base.slice(0, -2)}н`;
+    if (word.startsWith(adjRoot) && BG_ADJ_ENDINGS.has(word.slice(adjRoot.length))) return true;
+  }
+  // Съществителни с изпадащо „ъ“ / „е“ („динозавър“ → „динозавра“, „замък“ → „замъци“, „подарък“ → „подаръци“, „петел“ → „петли“)
+  if (base.length >= 5 && /[ъе][рклн]$/.test(base)) {
+    const shortRoot = base.slice(0, -2) + base.slice(-1);
+    if (word.startsWith(shortRoot) && BG_CONS_ENDINGS.has(word.slice(shortRoot.length))) return true;
+  }
+  // Мъжки род на съгласна (вкл. 3-буквени като „кон“ → „конят“, „кит“ → „китът“, „рак“ → „ракът“)
+  if (!/[аяоеиуъю]$/.test(base)) {
+    if (word.startsWith(base) && BG_CONS_ENDINGS.has(word.slice(base.length))) return true;
+    // Палатализация к→ц („замък“ → „замъци“, „подарък“ → „подаръци“, „вълк“ → „вълци“)
+    if (base.endsWith('к')) {
+      const cRoot = `${base.slice(0, -1)}ц`;
+      if (word.startsWith(cRoot) && (word.slice(cRoot.length) === 'и' || word.slice(cRoot.length) === 'ите')) return true;
+    }
+    return false;
+  }
+  // Женски род (-а / -я)
+  if (base.length >= 4 && (base.endsWith('а') || base.endsWith('я'))) {
+    const root = base.slice(0, -1);
+    if (word.startsWith(root) && BG_FEM_ENDINGS.has(word.slice(root.length))) return true;
+    // Прилагателно ж.р. в словосъчетание („пожарна“ → „пожарният“, „празнична“ → „празничната“)
+    if (word.startsWith(root) && BG_ADJ_ENDINGS.has(word.slice(root.length))) return true;
+    return false;
+  }
+  // Среден род (-о / -е)
+  if (base.length >= 4 && (base.endsWith('о') || base.endsWith('е'))) {
+    const root = base.slice(0, -1);
+    if (word.startsWith(root) && BG_NEUT_ENDINGS.has(word.slice(root.length))) return true;
+    return false;
+  }
+  // Множествено число (-и)
+  if (base.length >= 4 && base.endsWith('и')) {
+    const root = base.slice(0, -1);
+    if (word.startsWith(root) && BG_ADJ_ENDINGS.has(word.slice(root.length))) return true;
+  }
+  return false;
+}
+
+/**
  * Точно, детерминирано търсене на конкретна илюстрация по име/описание на учителя.
- * Използва граници на думите (за да не съвпадне „рак“ в „трактор“ или „ракета“),
- * приоритет за по-дълги точни фрази („пожарна кола“ преди „кола“, „морско конче“ преди „конче“).
+ * Използва граници на думите и истински български граматически окончания — така „трактор“
+ * винаги намира трактор, „конят“ намира конче, „снежният човек“ намира снежен човек,
+ * а „пожарникар“, „рибар“ или „зебра“ не се подменят погрешно с друга фигура.
  */
 export function findExactIllustration(query: string): IllustrationMeta | null {
   const norm = normBg(query);
@@ -378,10 +443,10 @@ export function findExactIllustration(query: string): IllustrationMeta | null {
         itemScore = Math.max(itemScore, 200 + alias.length);
         continue;
       }
-      // 2. Многословна фраза (напр. „пожарна кола“, „морско конче“, „четка за зъби“)
+      // 2. Многословна фраза (напр. „пожарна кола“, „морско конче“, „снежният човек“, „въздушния балон“)
       if (alias.includes(' ')) {
         const aliasWords = tokenizeBg(alias);
-        if (aliasWords.every((aw) => words.some((w) => w === aw || (aw.length >= 4 && w.startsWith(aw.slice(0, -1)))))) {
+        if (aliasWords.every((aw) => words.some((w) => matchesBgInflection(w, aw)))) {
           itemScore = Math.max(itemScore, 140 + alias.length);
         }
         continue;
@@ -391,16 +456,9 @@ export function findExactIllustration(query: string): IllustrationMeta | null {
         itemScore = Math.max(itemScore, 100 + alias.length);
         continue;
       }
-      // 4. Членувана/множествена форма по корен (само на границата на думата; за кратки 3-буквени думи — само точни окончания)
-      if (alias.length >= 4) {
-        const stem = alias.length >= 5 ? alias.slice(0, -1) : alias;
-        if (words.some((w) => w.startsWith(stem) && w.length <= stem.length + 5)) {
-          itemScore = Math.max(itemScore, 60 + alias.length);
-        }
-      } else if (alias.length === 3) {
-        if (words.some((w) => w === `${alias}ът` || w === `${alias}а` || w === `${alias}че` || w === `${alias}и` || w === `${alias}ове` || w === `${alias}е`)) {
-          itemScore = Math.max(itemScore, 55 + alias.length);
-        }
+      // 4. Членувана или множествена граматическа форма (само валидни български окончания)
+      if (words.some((w) => matchesBgInflection(w, alias))) {
+        itemScore = Math.max(itemScore, 65 + alias.length);
       }
     }
 
