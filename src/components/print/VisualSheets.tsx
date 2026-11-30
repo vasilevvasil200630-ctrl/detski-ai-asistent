@@ -363,19 +363,19 @@ export function PosterSheetView({ poster }: { poster: PosterSheet }) {
 
         {poster.posterId === "numbers" && (
           <div className="grid grid-cols-2 gap-3.5">
-            {[
-              { n: 1, word: "едно", icon: "☀️" },
-              { n: 2, word: "две", icon: "🍎" },
-              { n: 3, word: "три", icon: "🌷" },
-              { n: 4, word: "четири", icon: "🦋" },
-              { n: 5, word: "пет", icon: "⭐" },
-              { n: 6, word: "шест", icon: "🐞" },
-              { n: 7, word: "седем", icon: "🍄" },
-              { n: 8, word: "осем", icon: "🐝" },
-              { n: 9, word: "девет", icon: "🐟" },
-              { n: 10, word: "десет", icon: "🎈" },
-            ].map((row) => (
-              <div key={row.n} className="flex items-center gap-3 rounded-2xl border-2 border-slate-300 bg-white px-4 py-3">
+            {([
+              { n: 1, word: "едно", id: "sun" },
+              { n: 2, word: "две", id: "apple" },
+              { n: 3, word: "три", id: "tulip" },
+              { n: 4, word: "четири", id: "butterfly" },
+              { n: 5, word: "пет", id: "star" },
+              { n: 6, word: "шест", id: "ladybug" },
+              { n: 7, word: "седем", id: "mushroom" },
+              { n: 8, word: "осем", id: "bee" },
+              { n: 9, word: "девет", id: "fish" },
+              { n: 10, word: "десет", id: "balloon" },
+            ] as { n: number; word: string; id: IllustrationId }[]).map((row) => (
+              <div key={row.n} className="flex items-center gap-3 rounded-2xl border-2 border-slate-300 bg-white px-4 py-2.5">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#4d7a0a] text-3xl font-black text-white">
                   {row.n}
                 </span>
@@ -387,9 +387,7 @@ export function PosterSheetView({ poster }: { poster: PosterSheet }) {
                     ))}
                   </div>
                 </div>
-                <span className="print-emoji text-2xl" aria-hidden>
-                  {row.icon}
-                </span>
+                <IllustrationSvg id={row.id} mode="color" className="h-12 w-12 shrink-0" decorative />
               </div>
             ))}
           </div>
@@ -425,6 +423,132 @@ export function PosterSheetView({ poster }: { poster: PosterSheet }) {
                 </svg>
                 <h3 className="mt-4 text-2xl font-bold text-slate-900">{sh.name}</h3>
                 <p className="mt-1 text-sm text-slate-600">{sh.examples}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {poster.posterId === "hygiene" && (
+          <div className="grid grid-cols-2 gap-4">
+            {([
+              { step: 1, title: "Намокряме ръцете", hint: "Пускаме хладка чиста водичка преди сапуна.", id: "raindrop", bg: "#eff6ff" },
+              { step: 2, title: "Сапунисваме добре", hint: "Търкаме длани, пръстчета и палци с пяна.", id: "soap", bg: "#fdf2f8" },
+              { step: 3, title: "Изплакваме и подсушаваме", hint: "Винаги преди хранене и след игра навън.", id: "cup", bg: "#f0fdf4" },
+              { step: 4, title: "Мием зъбките редовно", hint: "Сутрин и вечер с четка и паста за зъби.", id: "toothbrush", bg: "#ecfeff" },
+              { step: 5, title: "Пазим здравата усмивка", hint: "Чистите зъбки блестят и не болят.", id: "tooth", bg: "#fefce8" },
+              { step: 6, title: "Хапваме витамини", hint: "Всеки ден — измити плодове и зеленчуци.", id: "apple", bg: "#fff7ed" },
+            ] as { step: number; title: string; hint: string; id: IllustrationId; bg: string }[]).map((h) => (
+              <div
+                key={h.step}
+                className="flex items-center gap-4 rounded-2xl border-2 border-slate-300 p-4"
+                style={{ backgroundColor: h.bg }}
+              >
+                <IllustrationSvg id={h.id} mode="color" className="h-20 w-20 shrink-0" decorative />
+                <div>
+                  <p className="text-xs font-bold uppercase text-[#4d7a0a]">Стъпка {h.step}</p>
+                  <p className="text-lg font-bold leading-snug text-slate-900">{h.title}</p>
+                  <p className="mt-1 text-sm text-slate-600">{h.hint}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {poster.posterId === "seasons_clothes" && (
+          <div className="grid grid-cols-2 gap-4">
+            {([
+              {
+                name: "Пролет",
+                hint: "Топло е, но духа лек ветрец — носим блузка и леко яке.",
+                bg: "#f4f9e8",
+                border: "#86efac",
+                icons: ["tulip", "tshirt", "umbrella"],
+              },
+              {
+                name: "Лято",
+                hint: "Слънцето грее силно — носим рокличка, тениска и слънчеви очила.",
+                bg: "#fffeea",
+                border: "#fde047",
+                icons: ["sun", "dress", "glasses"],
+              },
+              {
+                name: "Есен",
+                hint: "Често вали дъжд — обуваме ботушки и носим чадър.",
+                bg: "#fff3eb",
+                border: "#fdba74",
+                icons: ["leaf", "boot", "umbrella"],
+              },
+              {
+                name: "Зима",
+                hint: "Студено е и вали сняг — слагаме топла шапка, ръкавички и ботуши.",
+                bg: "#eff6ff",
+                border: "#93c5fd",
+                icons: ["snowman", "winter_hat", "mitten"],
+              },
+            ] as { name: string; hint: string; bg: string; border: string; icons: IllustrationId[] }[]).map((s) => (
+              <div
+                key={s.name}
+                className="flex flex-col justify-between rounded-2xl border-2 p-4 text-center"
+                style={{ backgroundColor: s.bg, borderColor: s.border }}
+              >
+                <h3 className="text-2xl font-bold text-slate-900">{s.name}</h3>
+                <div className="my-3 flex items-center justify-center gap-3">
+                  {s.icons.map((id, idx) => (
+                    <div key={`${id}-${idx}`} className="rounded-xl border border-slate-200 bg-white p-2">
+                      <IllustrationSvg id={id} mode="color" className="h-16 w-16" decorative />
+                    </div>
+                  ))}
+                </div>
+                <p className="text-sm leading-snug text-slate-700">{s.hint}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {poster.posterId === "animals_home" && (
+          <div className="grid grid-cols-2 gap-5">
+            <div className="rounded-2xl border-2 border-[#facc15] bg-[#fffef5] p-4">
+              <h3 className="mb-3 text-center text-xl font-bold text-[#92400e]">Домашни животни (във фермата)</h3>
+              <div className="grid grid-cols-2 gap-3">
+                {(["cow", "pig", "sheep", "rooster", "horse", "cat"] as IllustrationId[]).map((id) => (
+                  <div key={id} className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-2.5 text-center">
+                    <IllustrationSvg id={id} mode="color" className="h-16 w-16" decorative />
+                    <span className="mt-1 text-sm font-bold text-slate-900">{ILLUSTRATION_BY_ID[id].label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-2xl border-2 border-[#4d7a0a] bg-[#f4f9e8] p-4">
+              <h3 className="mb-3 text-center text-xl font-bold text-[#2b4406]">Горски животни (в гората)</h3>
+              <div className="grid grid-cols-2 gap-3">
+                {(["bear", "fox", "squirrel", "deer", "hedgehog", "owl"] as IllustrationId[]).map((id) => (
+                  <div key={id} className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-2.5 text-center">
+                    <IllustrationSvg id={id} mode="color" className="h-16 w-16" decorative />
+                    <span className="mt-1 text-sm font-bold text-slate-900">{ILLUSTRATION_BY_ID[id].label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {poster.posterId === "transport_world" && (
+          <div className="space-y-4">
+            {([
+              { title: "Наземен транспорт", bg: "#fffef5", border: "#facc15", ids: ["car", "bus", "train", "bicycle"] },
+              { title: "Специални превозни средства", bg: "#fff5f5", border: "#fca5a5", ids: ["firetruck", "ambulance", "police_car", "tractor"] },
+              { title: "По въздух и по вода", bg: "#eff6ff", border: "#93c5fd", ids: ["airplane", "helicopter", "hot_air_balloon", "boat"] },
+            ] as { title: string; bg: string; border: string; ids: IllustrationId[] }[]).map((band) => (
+              <div key={band.title} className="rounded-2xl border-2 p-3.5" style={{ backgroundColor: band.bg, borderColor: band.border }}>
+                <h3 className="mb-2.5 text-center text-base font-bold uppercase tracking-wide text-slate-800">{band.title}</h3>
+                <div className="grid grid-cols-4 gap-3">
+                  {band.ids.map((id) => (
+                    <div key={id} className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-2 text-center">
+                      <IllustrationSvg id={id} mode="color" className="h-16 w-16" decorative />
+                      <span className="mt-1 text-xs font-bold text-slate-900">{ILLUSTRATION_BY_ID[id].label}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>

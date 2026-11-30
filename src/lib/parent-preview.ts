@@ -16,11 +16,13 @@ export function readParentPreview(): boolean {
 /** Включва прегледа и отваря началната страница за родителите (цяло зареждане — сървърът да я покаже). */
 export function startParentPreview(): void {
   document.cookie = `${PARENT_PREVIEW_COOKIE}=1; path=/; SameSite=Lax`;
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- умишлено пълно презареждане за SSR четене на бисквитката
   window.location.assign("/");
 }
 
 /** Връща учителя в облака. */
 export function stopParentPreview(): void {
   document.cookie = `${PARENT_PREVIEW_COOKIE}=; path=/; Max-Age=0; SameSite=Lax`;
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- умишлено пълно презареждане за SSR четене на бисквитката
   window.location.assign("/");
 }

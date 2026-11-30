@@ -505,9 +505,42 @@ export function illustrationsForTopic(topic: string, themeId?: string, count = 4
   return [...matched, ...rest].slice(0, count);
 }
 
-/* ───────────────────────── Образователни табла за групата ───────────────────────── */
+/* ───────────────────────── Тематични комплекти (1 клик) ───────────────────────── */
 
-export type PosterId = 'emotions' | 'rules' | 'weather' | 'traffic' | 'numbers' | 'shapes';
+export interface ThematicPack {
+  id: string;
+  label: string;
+  items: IllustrationId[];
+}
+
+export const THEMATIC_PACKS: ThematicPack[] = [
+  { id: 'autumn', label: 'Есен', items: ['leaf', 'mushroom', 'acorn', 'pinecone', 'chestnut', 'pumpkin', 'hedgehog', 'umbrella'] },
+  { id: 'winter', label: 'Зима', items: ['snowman', 'snowflake', 'pine_tree', 'sled', 'mitten', 'winter_hat', 'penguin', 'deer'] },
+  { id: 'spring', label: 'Пролет', items: ['snowdrop', 'tulip', 'daisy', 'butterfly', 'ladybug', 'bee', 'martenitsa', 'rainbow'] },
+  { id: 'summer', label: 'Лято и море', items: ['sun', 'watermelon', 'ice_cream', 'boat', 'fish', 'whale', 'octopus', 'crab'] },
+  { id: 'farm', label: 'Ферма', items: ['cow', 'pig', 'sheep', 'chicken', 'rooster', 'duck', 'horse', 'tractor'] },
+  { id: 'forest', label: 'Гора', items: ['bear', 'fox', 'squirrel', 'deer', 'wolf', 'hedgehog', 'owl', 'bunny'] },
+  { id: 'zoo', label: 'Зоопарк', items: ['lion', 'elephant', 'giraffe', 'monkey', 'penguin', 'turtle', 'dinosaur', 'frog'] },
+  { id: 'food', label: 'Плодове и зеленчуци', items: ['apple', 'pear', 'banana', 'grapes', 'strawberry', 'carrot', 'tomato', 'corn'] },
+  { id: 'transport', label: 'Транспорт и БДП', items: ['traffic_light', 'crosswalk', 'car', 'bus', 'firetruck', 'ambulance', 'police_car', 'train'] },
+  { id: 'space', label: 'Космос и небе', items: ['rocket', 'planet', 'earth', 'moon', 'star', 'ufo', 'airplane', 'hot_air_balloon'] },
+  { id: 'hygiene', label: 'Хигиена и дрехи', items: ['soap', 'tooth', 'toothbrush', 'tshirt', 'dress', 'mitten', 'winter_hat', 'boot'] },
+  { id: 'kindergarten', label: 'Градина и музика', items: ['backpack', 'pencil', 'book', 'scissors', 'paintbrush', 'drum', 'guitar', 'bell'] },
+];
+
+/* ───────────────────────── Образователни табла за групата (10) ───────────────────────── */
+
+export type PosterId =
+  | 'emotions'
+  | 'rules'
+  | 'weather'
+  | 'traffic'
+  | 'numbers'
+  | 'shapes'
+  | 'hygiene'
+  | 'seasons_clothes'
+  | 'animals_home'
+  | 'transport_world';
 
 export interface PosterMeta {
   id: PosterId;
@@ -551,7 +584,7 @@ export const POSTERS: PosterMeta[] = [
     title: 'Числата от 1 до 10',
     subtitle: 'Цифра, брой точки и картинки (III–IV група)',
     badge: 'Математика',
-    description: 'Нагледна таблица с числата 1–10, точното количество точки и символи.',
+    description: 'Нагледна таблица с числата 1–10, точното количество точки и векторни илюстрации.',
   },
   {
     id: 'shapes',
@@ -559,6 +592,34 @@ export const POSTERS: PosterMeta[] = [
     subtitle: 'Кръг, квадрат, триъгълник и правоъгълник',
     badge: 'Фигури',
     description: 'Фигурите по Наредба № 5 с примери от предметите около нас.',
+  },
+  {
+    id: 'hygiene',
+    title: 'Чисти ръчички и здрави зъбки',
+    subtitle: 'Стъпки за здраве и лична хигиена',
+    badge: 'Хигиена',
+    description: 'Шест илюстровани навика — миене на ръце със сапун, миене на зъбки, вода и плодове.',
+  },
+  {
+    id: 'seasons_clothes',
+    title: 'Как се обличаме по сезони?',
+    subtitle: 'Подходящите дрехи за пролет, лято, есен и зима',
+    badge: 'Дрехи',
+    description: 'Четири цветни зони, които помагат на децата да избират дрехи според времето.',
+  },
+  {
+    id: 'animals_home',
+    title: 'Домашни и горски животни',
+    subtitle: 'Къде живеят животните (Околен свят)',
+    badge: 'Животни',
+    description: 'Ясно сравнение между 6 домашни животни във фермата и 6 горски животни в гората.',
+  },
+  {
+    id: 'transport_world',
+    title: 'Светът на транспорта',
+    subtitle: 'Превозни средства по земя, специални коли, въздух и вода',
+    badge: 'Транспорт',
+    description: 'Дванадесет векторни превозни средства в 3 групи за обогатяване на речника и БДП.',
   },
 ];
 

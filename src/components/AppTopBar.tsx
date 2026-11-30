@@ -125,7 +125,7 @@ export function AppTopBar({ onOpenMobile, onToggleCollapse, collapsed }: Props) 
             onClick={startParentPreview}
             title="Виж сайта като родител"
             aria-label="Виж сайта като родител"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-[#cca000] bg-white/92 px-2 text-xs font-semibold text-kg-yellow-ink transition hover:border-[#4d7a0a] hover:bg-[#4d7a0a] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kg-yellow-ink sm:min-h-0 sm:min-w-0 sm:px-3 sm:py-1.5"
+            className="group inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-[#cca000] bg-white/92 px-2 text-xs font-semibold text-kg-yellow-ink transition hover:border-[#4d7a0a] hover:bg-[#4d7a0a] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kg-yellow-ink sm:min-h-0 sm:min-w-0 sm:px-3 sm:py-1.5"
           >
             <Eye className="h-4 w-4 text-[#4d7a0a] group-hover:text-white" aria-hidden />
             <span className="hidden lg:inline">Виж като родител</span>

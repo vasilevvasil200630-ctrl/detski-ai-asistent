@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Award,
   Check,
+  Download,
   FileText,
   HeartHandshake,
   Images,
@@ -74,6 +75,7 @@ import {
   ILLUSTRATION_CATEGORY_ORDER,
   POSTERS,
   POSTER_BY_ID,
+  THEMATIC_PACKS,
   findExactIllustration,
   illustrationsForTopic,
   isPosterId,
@@ -234,6 +236,8 @@ function randomPick<T>(arr: readonly T[], n: number): T[] {
 export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [pngBusy, setPngBusy] = useState(false);
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
     worksheet: null,
     coloring: null,
@@ -566,6 +570,90 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
     setAiVisualInfo(`Добавена е готовата прецизна карта „${meta.label}“ от каталога от ${ILLUSTRATIONS.length} изображения.`);
   };
 
+  /** Сваляне на текущата картинка/комплект (оцветяване или карти) като чист PNG файл с висока резолюция */
+  async function exportSheetAsPng() {
+    if (!previewRef.current || !activePrintable || pngBusy) return;
+    const svgs = Array.from(previewRef.current.querySelectorAll<SVGSVGElement>("svg.print-illustration"));
+    if (!svgs.length) return;
+    setPngBusy(true);
+    try {
+      const serializer = new XMLSerializer();
+      const loadSvgImg = (svg: SVGSVGElement) =>
+        new Promise<HTMLImageElement>((resolve, reject) => {
+          const clone = svg.cloneNode(true) as SVGSVGElement;
+          clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          if (!clone.getAttribute("width")) clone.setAttribute("width", "900");
+          if (!clone.getAttribute("height")) clone.setAttribute("height", "900");
+          const data = serializer.serializeToString(clone);
+          const blob = new Blob([data], { type: "image/svg+xml;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            resolve(img);
+          };
+          img.onerror = (e) => {
+            URL.revokeObjectURL(url);
+            reject(e);
+          };
+          img.src = url;
+        });
+
+      const imgs = await Promise.all(svgs.map(loadSvgImg));
+      const cols = imgs.length === 1 ? 1 : 2;
+      const rows = Math.ceil(imgs.length / cols);
+      const cell = imgs.length === 1 ? 1080 : 540;
+      const pad = 60;
+      const captionH = imgs.length === 1 && coloringLabels ? 90 : 0;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = cols * cell + pad * 2;
+      canvas.height = rows * cell + pad * 2 + captionH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      imgs.forEach((img, idx) => {
+        const c = idx % cols;
+        const r = Math.floor(idx / cols);
+        const x = pad + c * cell;
+        const y = pad + r * cell;
+        const inset = imgs.length === 1 ? 40 : 48;
+        ctx.drawImage(img, x + inset, y + inset, cell - inset * 2, cell - inset * 2);
+        if (imgs.length > 1) {
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([12, 10]);
+          ctx.strokeRect(x + 12, y + 12, cell - 24, cell - 24);
+          ctx.setLineDash([]);
+        }
+      });
+
+      if (captionH > 0) {
+        const cleanTitle = activePrintable.title.replace(/^Картинка за оцветяване:\s*/i, "");
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 44px system-ui, -apple-system, Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(cleanTitle.toUpperCase(), canvas.width / 2, rows * cell + pad + captionH / 2);
+      }
+
+      const link = document.createElement("a");
+      const safeName = activePrintable.title
+        .toLowerCase()
+        .replace(/[^a-zа-я0-9]+/gi, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 50);
+      link.download = `${safeName || "kartinka"}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } finally {
+      setPngBusy(false);
+    }
+  }
+
   /** Генериране/избор на контурна картинка за оцветяване: 100% точно вградено съвпадение при наличност, иначе AI рисуване */
   async function generateAiColoring(forceAi = false) {
     const subject = aiColoringPrompt.trim();
@@ -761,8 +849,8 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Материали за печат</h1>
         <p className="mt-1 max-w-3xl text-slate-600">
           Работни листове (10 вида и 16 задачи по Наредба № 5), <strong>{ILLUSTRATIONS.length} вградени прецизни векторни фигури</strong> +{" "}
-          <strong>AI рисуване по твое описание</strong> за картинки за оцветяване, нагледни карти, мемори, сенки, 6 образователни табла,
-          стихчета, писма и грамоти — готови за А4 печат.
+          <strong>AI рисуване по твое описание</strong> за картинки за оцветяване, нагледни карти, мемори, сенки, {POSTERS.length} образователни табла,
+          стихчета, писма и грамоти — готови за А4 печат и PNG експорт.
         </p>
       </div>
 
@@ -1433,6 +1521,25 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
               </button>
             </div>
 
+            {/* 12 готови тематични комплекта с 1 клик */}
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
+              <span className="mr-1 text-xs font-bold text-slate-700">Тематичен комплект (1 клик):</span>
+              {THEMATIC_PACKS.map((pack) => (
+                <button
+                  key={pack.id}
+                  type="button"
+                  onClick={() => {
+                    setCustomColorings([]);
+                    setColoringIds(pack.items.slice(0, coloringLayout));
+                    setAiColoringInfo(`Зареден е комплект „${pack.label}“ (${Math.min(coloringLayout, pack.items.length)} бр.).`);
+                  }}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:border-[#4d7a0a] hover:bg-[#f4f9e8] hover:text-[#2b4406]"
+                >
+                  {pack.label}
+                </button>
+              ))}
+            </div>
+
             {/* Готова галерия от 132 векторни илюстрации */}
             <div className="space-y-3 border-t border-slate-100 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1512,7 +1619,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                   { id: "flashcards" as const, label: "Нагледни карти (цветни)" },
                   { id: "memory" as const, label: "Игра „Мемори“ (по 2 карти)" },
                   { id: "shadows" as const, label: "Карти + Сенки за масата" },
-                  { id: "poster" as const, label: "Табла за стената (6 плаката А4)" },
+                  { id: "poster" as const, label: `Табла за стената (${POSTERS.length} плаката А4)` },
                 ]).map((opt) => (
                   <button
                     key={opt.id}
@@ -1677,6 +1784,26 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                   </button>
                 </div>
 
+                {/* 12 готови тематични комплекта за карти / мемори / сенки */}
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
+                  <span className="mr-1 text-xs font-bold text-slate-700">Готов тематичен комплект:</span>
+                  {THEMATIC_PACKS.map((pack) => (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      onClick={() => {
+                        setCustomVisualCards([]);
+                        setVisualIds(pack.items.slice(0, visualNeedCount));
+                        setTopic(pack.label);
+                        setAiVisualInfo(`Зареден е комплект „${pack.label}“ (${Math.min(visualNeedCount, pack.items.length)} карти).`);
+                      }}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:border-[#4d7a0a] hover:bg-[#f4f9e8] hover:text-[#2b4406]"
+                    >
+                      {pack.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" aria-pressed={visualCategory === "all"} onClick={() => setVisualCategory("all")} className={smallChip(visualCategory === "all")}>
@@ -1833,6 +1960,17 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
               >
                 <Printer className="h-4 w-4" aria-hidden /> Принтирай А4
               </button>
+              {(activePrintable.type === "coloring" || activePrintable.type === "cards") && (
+                <button
+                  type="button"
+                  onClick={() => void exportSheetAsPng()}
+                  disabled={pngBusy}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#cfe69e] bg-[#f4f9e8] px-3.5 py-2 text-sm font-semibold text-[#2b4406] transition-colors hover:bg-[#e5f3ca] disabled:opacity-60"
+                >
+                  {pngBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+                  Свали PNG
+                </button>
+              )}
               {(activePrintable.type === "worksheet" || activePrintable.type === "verses" || activePrintable.type === "coloring") && (
                 <label className="flex items-center gap-2 text-sm text-slate-600">
                   <input type="checkbox" checked={hideTeacherNote} onChange={(e) => setHideTeacherNote(e.target.checked)} className="h-4 w-4 accent-[#4d7a0a]" />
@@ -1889,7 +2027,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                 </button>
               )}
             </div>
-            <div className={`print-area ${hideTeacherNote ? "print-hide-teacher" : ""}`}>
+            <div ref={previewRef} className={`print-area ${hideTeacherNote ? "print-hide-teacher" : ""}`}>
               <PrintableSheet item={activePrintable} />
             </div>
           </div>

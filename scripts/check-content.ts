@@ -18,7 +18,7 @@ import { buildDirectionGames, coresWithGames } from '../src/services/directionGa
 import { buildDemoLessonPlan } from '../src/services/aiEngine';
 import { buildDemoWorksheet, buildStyledWorksheet, buildWorksheetFromKinds, ANSWER_MAX, COUNT_MAX } from '../src/services/printables/worksheets';
 import { normalizePrintable, buildDemoPrintable, taskOnTopic, savedDrawnTask, printableToText, isPrintable } from '../src/services/printables';
-import { ILLUSTRATIONS, POSTERS, findExactIllustration, illustrationsForTopic, isIllustrationId } from '../src/services/printables/illustrations';
+import { ILLUSTRATIONS, POSTERS, THEMATIC_PACKS, findExactIllustration, illustrationsForTopic, isIllustrationId, isPosterId } from '../src/services/printables/illustrations';
 import {
   COLOR_CODE_IDS,
   COLOR_CODE_SCENES,
@@ -333,7 +333,8 @@ for (const id of ['treti-mart', '24-mai', 'levski', 'botev', 'nezavisimost', 'bu
   }
 
   ok('illustrations: 132 unique vector drawings (32 base + 100 new)', ILLUSTRATIONS.length === 132 && new Set(ILLUSTRATIONS.map((i) => i.id)).size === ILLUSTRATIONS.length);
-  ok('posters: 6 classroom posters', POSTERS.length === 6);
+  ok('posters: 10 classroom posters', POSTERS.length === 10 && POSTERS.every((p) => isPosterId(p.id)));
+  ok('thematic packs: 12 packs of 8 valid unique figures', THEMATIC_PACKS.length === 12 && THEMATIC_PACKS.every((p) => p.items.length === 8 && new Set(p.items).size === 8 && p.items.every(isIllustrationId)));
   for (const topic of ['Есен', 'Зима', 'Светофар', 'Пеперуда', 'Космос', 'Баба Марта']) {
     const picked = illustrationsForTopic(topic, undefined, 4);
     ok(`illustrationsForTopic(${topic}): returns 4 valid ids`, picked.length === 4 && picked.every((x) => isIllustrationId(x.id)));

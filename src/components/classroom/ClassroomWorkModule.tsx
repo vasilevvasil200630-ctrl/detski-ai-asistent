@@ -7,11 +7,14 @@ import {
   ChevronDown,
   Clock,
   Dices,
+  Eye,
+  Palette,
   Pause,
   Play,
   Printer,
   RotateCcw,
   Search,
+  Shuffle,
   Sparkles,
   Sun,
   Users,
@@ -35,15 +38,53 @@ import {
   type ClassroomCategory,
   type WheelChallenge,
 } from "@/services/classroomWork";
-import type { IllustrationId } from "@/services/printables/illustrations";
+import {
+  ILLUSTRATIONS,
+  ILLUSTRATION_CATEGORY_LABELS,
+  ILLUSTRATION_CATEGORY_ORDER,
+  type IllustrationCategory,
+  type IllustrationId,
+  type IllustrationMeta,
+} from "@/services/printables/illustrations";
 import type { AgeGroup, SessionTeacher } from "@/types";
 
 type MainTab = "activities" | "live";
+type NoiseLevel = "green" | "yellow" | "red";
 
 const MAIN_TABS: { id: MainTab; label: string; icon: typeof Users }[] = [
   { id: "activities", label: `Дейности с децата (${CLASSROOM_ACTIVITIES.length})`, icon: Users },
-  { id: "live", label: "На живо в групата (Кръг, Таймер, Въртележка)", icon: Sun },
+  { id: "live", label: "На живо в групата (Кръг, Познай сянката, Таймер, Светофар)", icon: Sun },
 ];
+
+const NOISE_LEVELS: Record<
+  NoiseLevel,
+  { title: string; subtitle: string; speech: string; lamp: string; ring: string; bg: string }
+> = {
+  green: {
+    title: "Свободна игра и разговор",
+    subtitle: "Говорим спокойно и весело, докато играем заедно.",
+    speech: "Зелена светлина. Време е за свободна игра и спокоен разговор с приятелите.",
+    lamp: "bg-emerald-500 shadow-[0_0_24px_rgba(16,185,129,0.65)]",
+    ring: "border-emerald-300 bg-emerald-50/80 text-emerald-950",
+    bg: "bg-emerald-500",
+  },
+  yellow: {
+    title: "Тихи гласчета",
+    subtitle: "Шепнем тихичко, за да чуваме приятелите до нас.",
+    speech: "Жълта светлина. Говорим с тихи гласчета и шепнем в занималнята.",
+    lamp: "bg-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.65)]",
+    ring: "border-amber-300 bg-amber-50/80 text-amber-950",
+    bg: "bg-amber-400",
+  },
+  red: {
+    title: "Слушаме внимателно",
+    subtitle: "Пълна тишина с ушички — слушаме приказка или задача!",
+    speech: "Червена светлина. Слушаме внимателно с ушички и пазим тишина.",
+    lamp: "bg-rose-500 shadow-[0_0_24px_rgba(244,63,94,0.65)]",
+    ring: "border-rose-300 bg-rose-50/80 text-rose-950",
+    bg: "bg-rose-500",
+  },
+};
 
 const WEEKDAYS = ["Понеделник", "Вторник", "Сряда", "Четвъртък", "Петък"];
 
@@ -145,6 +186,17 @@ export function ClassroomWorkModule({ teacher }: { teacher: SessionTeacher | nul
   // На живо — Въртележка
   const [wheelCurrent, setWheelCurrent] = useState<WheelChallenge>(WHEEL_CHALLENGES[0]!);
   const [wheelSpinning, setWheelSpinning] = useState(false);
+
+  // На живо — Игра „Познай сянката!“ (със всички 132 векторни фигури)
+  const [shadowCat, setShadowCat] = useState<IllustrationCategory | "all">("animals");
+  const [shadowItem, setShadowItem] = useState<IllustrationMeta>(
+    () => ILLUSTRATIONS.find((i) => i.id === "elephant") ?? ILLUSTRATIONS[0]!,
+  );
+  const [shadowRevealed, setShadowRevealed] = useState(false);
+  const [shadowScore, setShadowScore] = useState(0);
+
+  // На живо — Светофар на тишината
+  const [noiseLevel, setNoiseLevel] = useState<NoiseLevel>("green");
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -279,9 +331,30 @@ export function ClassroomWorkModule({ teacher }: { teacher: SessionTeacher | nul
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const ss = String(secondsLeft % 60).padStart(2, "0");
 
+  const pickNextShadow = (cat: IllustrationCategory | "all" = shadowCat) => {
+    const pool = cat === "all" ? ILLUSTRATIONS : ILLUSTRATIONS.filter((i) => i.category === cat);
+    const candidates = pool.filter((i) => i.id !== shadowItem.id);
+    const next = (candidates.length ? candidates : pool)[Math.floor(Math.random() * (candidates.length || pool.length))]!;
+    setShadowItem(next);
+    setShadowRevealed(false);
+  };
+
+  const revealShadow = () => {
+    if (shadowRevealed) return;
+    setShadowRevealed(true);
+    setShadowScore((s) => s + 1);
+    if (soundEnabled) playSoftChime();
+  };
+
+  const selectNoiseLevel = (lvl: NoiseLevel) => {
+    setNoiseLevel(lvl);
+    if (soundEnabled) playSoftChime();
+  };
+
   const activeSeason = SEASONS.find((s) => s.id === seasonId) ?? SEASONS[0]!;
   const activeWeather = WEATHER_OPTIONS.find((w) => w.id === weatherId) ?? WEATHER_OPTIONS[0]!;
   const activeMood = MOOD_OPTIONS.find((m) => m.id === moodId) ?? MOOD_OPTIONS[0]!;
+  const activeNoise = NOISE_LEVELS[noiseLevel];
 
   return (
     <section className="space-y-6">
@@ -289,7 +362,7 @@ export function ClassroomWorkModule({ teacher }: { teacher: SessionTeacher | nul
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Работа с децата в детската градина</h1>
         <p className="mt-1 max-w-3xl text-slate-600">
           Готови идеи за сутрешния кръг, физминутки и пръстчета, творчески ателиета, безопасни опити и ролеви игри по Наредба № 5 —
-          плюс живи инструменти за екрана в занималнята (календар, визуален таймер и въртележка).
+          плюс живи инструменти за екрана в занималнята (календар, игра „Познай сянката!“ със {ILLUSTRATIONS.length} фигури, визуален таймер, светофар на тишината и въртележка).
         </p>
       </div>
 
@@ -825,6 +898,183 @@ export function ClassroomWorkModule({ teacher }: { teacher: SessionTeacher | nul
                 >
                   <Volume2 className="h-4 w-4 text-[#4d7a0a]" aria-hidden />
                   {speakingId === "wheel" ? "Спри" : "Прочети на глас"}
+                </button>
+              </div>
+            </section>
+          </div>
+
+          {/* 4. Игра на живо „Познай сянката!“ (132 фигури) + 5. Светофар на тишината */}
+          <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+            {/* Познай сянката! */}
+            <section className="flex flex-col justify-between space-y-4 rounded-2xl border-2 border-[#cfe69e] bg-white p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-hand text-3xl font-bold text-[#2b4406]">Игра на живо „Познай сянката!“</h2>
+                  <p className="text-sm text-slate-600">
+                    Децата гледат силуета на екрана и отгатват коя от {ILLUSTRATIONS.length}-те фигури се крие зад него.
+                  </p>
+                </div>
+                <span className="rounded-full border border-[#cfe69e] bg-[#f4f9e8] px-3 py-1 text-xs font-bold text-[#2b4406]">
+                  Познати: {shadowScore}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Тема за играта Познай сянката">
+                <button
+                  type="button"
+                  aria-pressed={shadowCat === "all"}
+                  onClick={() => {
+                    setShadowCat("all");
+                    pickNextShadow("all");
+                  }}
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                    shadowCat === "all" ? "border-[#4d7a0a] bg-[#4d7a0a] text-white" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-[#fff6c7]"
+                  }`}
+                >
+                  Всички ({ILLUSTRATIONS.length})
+                </button>
+                {ILLUSTRATION_CATEGORY_ORDER.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    aria-pressed={shadowCat === cat}
+                    onClick={() => {
+                      setShadowCat(cat);
+                      pickNextShadow(cat);
+                    }}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                      shadowCat === cat ? "border-[#4d7a0a] bg-[#4d7a0a] text-white" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-[#fff6c7]"
+                    }`}
+                  >
+                    {ILLUSTRATION_CATEGORY_LABELS[cat]}
+                  </button>
+                ))}
+              </div>
+
+              <div
+                aria-live="polite"
+                className={`flex flex-1 flex-col items-center justify-center rounded-2xl border-2 p-6 text-center transition-colors ${
+                  shadowRevealed ? "border-[#4d7a0a] bg-[#f4f9e8]/70" : "border-slate-200 bg-slate-50/80"
+                }`}
+              >
+                <IllustrationSvg
+                  id={shadowItem.id}
+                  mode={shadowRevealed ? "color" : "silhouette"}
+                  className="h-44 w-44 sm:h-52 sm:w-52"
+                  label={shadowRevealed ? shadowItem.label : "Загадъчна сянка"}
+                />
+                {shadowRevealed ? (
+                  <div className="mt-3 space-y-1">
+                    <p className="font-hand text-4xl font-bold text-[#2b4406]">{shadowItem.label}!</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      {ILLUSTRATION_CATEGORY_LABELS[shadowItem.category]}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-lg font-bold text-slate-700">Чия е тази сянка?</p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {!shadowRevealed ? (
+                  <button
+                    type="button"
+                    onClick={revealShadow}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#4d7a0a] px-6 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-[#3d6108]"
+                  >
+                    <Eye className="h-4 w-4" aria-hidden /> Разкрий картинката!
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleSpeak("shadow", `Това е ${shadowItem.label}!`)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#cfe69e] bg-[#f4f9e8] px-4 py-2.5 text-sm font-bold text-[#2b4406] hover:bg-[#e5f3ca]"
+                  >
+                    <Volume2 className="h-4 w-4 text-[#4d7a0a]" aria-hidden />
+                    {speakingId === "shadow" ? "Спри" : "Кажи думата"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => pickNextShadow()}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 hover:bg-[#fff6c7]"
+                >
+                  <Shuffle className="h-4 w-4" aria-hidden /> Следваща сянка
+                </button>
+                {shadowRevealed && (
+                  <Link
+                    href={`/materials?tab=coloring&topic=${encodeURIComponent(shadowItem.label)}`}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-[#4d7a0a] hover:bg-[#f4f9e8]"
+                  >
+                    <Palette className="h-4 w-4" aria-hidden /> Оцвети я на А4
+                  </Link>
+                )}
+              </div>
+            </section>
+
+            {/* Светофар на тишината */}
+            <section className="flex flex-col justify-between space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div>
+                <h2 className="font-hand text-3xl font-bold text-[#c43d00]">Светофар на тишината</h2>
+                <p className="text-sm text-slate-600">
+                  Визуален знак за силата на гласа в групата — без повишаване на тон.
+                </p>
+              </div>
+
+              <div className="flex flex-col items-center gap-4">
+                <div
+                  role="group"
+                  aria-label="Избор на ниво на тишина"
+                  className="flex flex-col items-center gap-3 rounded-3xl border-4 border-slate-800 bg-slate-900 px-5 py-4 shadow-sm"
+                >
+                  {(["red", "yellow", "green"] as NoiseLevel[]).map((lvl) => {
+                    const active = noiseLevel === lvl;
+                    const info = NOISE_LEVELS[lvl];
+                    return (
+                      <button
+                        key={lvl}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={info.title}
+                        onClick={() => selectNoiseLevel(lvl)}
+                        className={`h-14 w-14 rounded-full border-2 border-slate-700 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                          active ? `${info.lamp} scale-105` : `${info.bg} opacity-25 hover:opacity-50`
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+
+                <div
+                  aria-live="polite"
+                  className={`w-full rounded-2xl border-2 p-4 text-center transition-colors ${activeNoise.ring}`}
+                >
+                  <p className="text-lg font-bold">{activeNoise.title}</p>
+                  <p className="mt-1 text-sm">{activeNoise.subtitle}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-2">
+                {(["green", "yellow", "red"] as NoiseLevel[]).map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    aria-pressed={noiseLevel === lvl}
+                    onClick={() => selectNoiseLevel(lvl)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                      noiseLevel === lvl ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {lvl === "green" ? "Зелено" : lvl === "yellow" ? "Жълто" : "Червено"}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => void handleSpeak("noise", activeNoise.speech)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-[#4d7a0a] hover:bg-[#f4f9e8]"
+                >
+                  <Volume2 className="h-4 w-4" aria-hidden />
+                  {speakingId === "noise" ? "Спри" : "Кажи на глас"}
                 </button>
               </div>
             </section>
