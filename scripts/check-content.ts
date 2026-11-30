@@ -20,6 +20,7 @@ import { buildDemoWorksheet, buildStyledWorksheet, buildWorksheetFromKinds, ANSW
 import { normalizePrintable, buildDemoPrintable, taskOnTopic, savedDrawnTask, printableToText, isPrintable } from '../src/services/printables';
 import { ILLUSTRATIONS, POSTERS, illustrationsForTopic, isIllustrationId } from '../src/services/printables/illustrations';
 import { CONNECT_DOTS_SHAPES, SHAPE_FIND_SCENES } from '../src/services/printables/drawings';
+import { sanitizeCustomColorCode, sanitizeCustomConnectDots, sanitizeCustomDrawing, sanitizeCustomHalf } from '../src/services/printables/customSvg';
 import { CLASSROOM_ACTIVITIES, WHEEL_CHALLENGES, classroomActivityToText } from '../src/services/classroomWork';
 import type { Pic, WorksheetTask } from '../src/services/printables/types';
 import { buildDemoVerses } from '../src/services/printables/verses';
@@ -336,6 +337,47 @@ for (const id of ['treti-mart', '24-mai', 'levski', 'botev', 'nezavisimost', 'bu
   for (const w of WHEEL_CHALLENGES) {
     ok(`wheel/${w.id}: valid illustration`, isIllustrationId(w.illustration) && w.action.length > 10);
   }
+
+  // Точно спазване на зададените параметри и форми (дори в I група!)
+  const halfButter = buildStyledWorksheet('1', 'art', 'Пеперуда', 'half');
+  ok('half/I/Пеперуда: honors explicit butterfly shape', halfButter.tasks[0]?.kind === 'half' && halfButter.tasks[0].shape === 'butterfly');
+  const halfForced = buildStyledWorksheet('2', 'art', '', 'half', { halfShape: 'rocket' });
+  ok('half forced rocket: exact single rocket task', halfForced.tasks.length === 1 && halfForced.tasks[0]?.kind === 'half' && halfForced.tasks[0].shape === 'rocket');
+  const colorApple = buildStyledWorksheet('3', 'math', 'Ябълка', 'color_code');
+  ok('color_code/Ябълка: always picks apple_tree', colorApple.tasks[0]?.kind === 'color_code' && colorApple.tasks[0].scene === 'apple_tree');
+  const dotsBoat = buildStyledWorksheet('3', 'math', 'Корабче', 'connect_dots');
+  ok('connect_dots/Корабче: always picks boat', dotsBoat.tasks[0]?.kind === 'connect_dots' && dotsBoat.tasks[0].shape === 'boat');
+  const cutBoat = buildStyledWorksheet('2', 'math', 'Корабче', 'cut_sort');
+  const cutSizeTask = cutBoat.tasks.find((t) => t.kind === 'size_order');
+  ok('cut_sort/Корабче: always picks boat item', cutSizeTask?.kind === 'size_order' && cutSizeTask.item === 'boat');
+
+  // Безопасност и валидация на customSvg санитайзерите
+  const badDraw = sanitizeCustomDrawing({ viewBox: [240, 240], elements: [{ tag: 'script', d: 'alert(1)' }, { tag: 'path', d: 'javascript:alert(1)' }] }, 'тест', true);
+  ok('customSvg: rejects unsafe tags/paths', badDraw === null);
+  const goodDraw = sanitizeCustomDrawing({
+    label: 'Динозавър',
+    viewBox: [240, 240],
+    elements: [
+      { tag: 'circle', cx: 120, cy: 120, r: 50, fill: '#22c55e' },
+      { tag: 'circle', cx: 105, cy: 105, r: 4, fill: '#0f172a' },
+      { tag: 'path', d: 'M70 140 Q120 180 170 140', fill: '#ef4444' },
+    ],
+  }, 'Динозавър', true);
+  ok('customSvg: coloring mode forces white fill on large shapes & keeps tiny eye dark', Boolean(goodDraw) && goodDraw!.elements[0]!.tag === 'circle' && goodDraw!.elements[0]!.fill === '#ffffff' && goodDraw!.elements[1]!.tag === 'circle' && goodDraw!.elements[1]!.fill === '#0f172a');
+  const goodHalf = sanitizeCustomHalf({ name: 'замък', the: 'замъка', w: 8, h: 10, outline: [[3, 1], [1, 1], [1, 9], [3, 9]], lines: [] }, 'замък');
+  ok('customHalf: snaps start & end to symmetry axis x=4', Boolean(goodHalf) && goodHalf!.outline[0]![0] === 4 && goodHalf!.outline[goodHalf!.outline.length - 1]![0] === 4);
+  const goodDots = sanitizeCustomConnectDots({ name: 'динозавър', the: 'динозавъра', closed: true, points: [[20, 20], [50, 15], [80, 30], [75, 80], [25, 80]], extras: [] }, 'динозавър');
+  ok('customConnectDots: validates 5..10 points', Boolean(goodDots) && goodDots!.points.length === 5);
+  const goodColor = sanitizeCustomColorCode({
+    title: 'Замък',
+    legend: [{ name: 'червено', hex: '#ef4444' }, { name: 'жълто', hex: '#facc15' }, { name: 'синьо', hex: '#38bdf8' }],
+    regions: [
+      { shape: { tag: 'rect', x: 50, y: 50, width: 80, height: 80 }, code: 1, lx: 90, ly: 90 },
+      { shape: { tag: 'circle', cx: 200, cy: 40, r: 20 }, code: 2, lx: 200, ly: 40 },
+      { shape: { tag: 'rect', x: 10, y: 130, width: 240, height: 30 }, code: 3, lx: 130, ly: 145 },
+    ],
+  }, 'Замък');
+  ok('customColorCode: validates regions & legend', Boolean(goodColor) && goodColor!.regions.length === 3 && goodColor!.legend.length === 3);
 }
 
 /* 8. Известни грешки не бива да се връщат; без латински букви в думи на кирилица */

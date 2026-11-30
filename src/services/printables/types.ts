@@ -1,5 +1,11 @@
 import type { AgeGroup, LessonDirection } from '../../types';
 import type { IllustrationId, PosterId } from './illustrations';
+import type {
+  CustomColorCodeScene,
+  CustomConnectDotsShape,
+  CustomDrawing,
+  CustomHalfShape,
+} from './customSvg';
 
 /**
  * Материали за печат: работни листове, картинки за оцветяване, нагледни карти,
@@ -85,17 +91,17 @@ export type WorksheetTask =
   /** Открий разликите: две сцени с еднакво разположение, в дясната има `count` разлики */
   | { kind: 'differences'; prompt: string; cols: number; rows: number; left: DiffCell[]; right: DiffCell[]; count: number }
   /** Дорисувай половината: по пунктира (I–II гр.) или по точките в мрежа (III–IV гр.) */
-  | { kind: 'half'; prompt: string; shape: HalfShapeId; mode: 'trace' | 'grid' }
+  | { kind: 'half'; prompt: string; shape: HalfShapeId; mode: 'trace' | 'grid'; customHalf?: CustomHalfShape }
   /** Повече или по-малко: сравни две групи картинки във всеки ред */
   | { kind: 'compare'; prompt: string; target: 'more' | 'less'; rows: { pic: Pic; left: number; right: number }[] }
   /** Намери сянката: свържи цветната/контурна векторна картинка с нейната сянка */
   | { kind: 'shadow'; prompt: string; left: IllustrationId[]; right: IllustrationId[] }
   /** Свържи точките и оцвети: по пунктир с точки (I–II гр.) или с цифри (III–IV гр.) */
-  | { kind: 'connect_dots'; prompt: string; shape: ConnectDotsShapeId; numbered: boolean }
+  | { kind: 'connect_dots'; prompt: string; shape: ConnectDotsShapeId; numbered: boolean; customDots?: CustomConnectDotsShape }
   /** Оцвети по код: точки (I–II гр.) или цифри (III–IV гр.) + цветна легенда */
-  | { kind: 'color_code'; prompt: string; scene: ColorCodeSceneId; dots: boolean }
+  | { kind: 'color_code'; prompt: string; scene: ColorCodeSceneId; dots: boolean; customScene?: CustomColorCodeScene }
   /** Изрежи по пунктира и подреди по големина (от най-малкото към най-голямото) */
-  | { kind: 'size_order'; prompt: string; item: IllustrationId; order: number[]; direction: 'asc' | 'desc' }
+  | { kind: 'size_order'; prompt: string; item: IllustrationId; order: number[]; direction: 'asc' | 'desc'; customDrawing?: CustomDrawing }
   /** Намери и оцвети геометричните фигури (кръг, квадрат, триъгълник; + правоъгълник за III–IV гр.) */
   | { kind: 'shape_find'; prompt: string; scene: ShapeFindSceneId; includeRect: boolean; countBox: boolean };
 
@@ -110,13 +116,15 @@ export interface Worksheet {
   teacherNote: string;
 }
 
-/** Лист с векторни картинки за оцветяване (1, 2 или 4 на страница А4). */
+/** Лист с векторни картинки за оцветяване (1, 2 или 4 на страница А4) — вградени или рисувани с AI. */
 export interface ColoringSheet {
   type: 'coloring';
   title: string;
   ageGroup: AgeGroup;
   layout: 1 | 2 | 4;
   items: IllustrationId[];
+  /** Персонализирани AI рисунки по описание на учителя (когато е зададена форма извън каталога) */
+  customDrawings?: CustomDrawing[];
   showLabels: boolean;
   dashedFrame: boolean;
   subtitle?: string;
@@ -129,6 +137,8 @@ export interface VisualCardsSheet {
   ageGroup: AgeGroup;
   variant: 'flashcards' | 'memory' | 'shadows';
   items: IllustrationId[];
+  /** Допълнителни персонализирани AI цветни карти по описание на учителя */
+  customDrawings?: CustomDrawing[];
   showLabels: boolean;
   perPage: 4 | 6 | 8;
 }
@@ -198,9 +208,28 @@ export const WORKSHEET_STYLE_LABELS: Record<WorksheetStyle, string> = {
   cut_sort: 'Изрежи и подреди',
 };
 
+/** Изрично зададени параметри за конкретна форма/сцена в работния лист. */
+export interface WorksheetParams {
+  halfShape?: HalfShapeId;
+  connectShape?: ConnectDotsShapeId;
+  colorScene?: ColorCodeSceneId;
+  sizeItem?: IllustrationId;
+  shapeScene?: ShapeFindSceneId;
+  /** Свободно описание на форма/обект (напр. „динозавър“, „трактор“, „триъгълна къща“) за AI рисуване */
+  customSubject?: string;
+}
+
 /** Параметрите за генериране — едни и същи за сървъра и за вградения двигател. */
 export type PrintableRequest =
-  | { type: 'worksheet'; ageGroup: AgeGroup; direction: LessonDirection; topic: string; style?: WorksheetStyle; kinds?: SheetKind[] }
+  | {
+      type: 'worksheet';
+      ageGroup: AgeGroup;
+      direction: LessonDirection;
+      topic: string;
+      style?: WorksheetStyle;
+      kinds?: SheetKind[];
+      params?: WorksheetParams;
+    }
   | { type: 'verses'; ageGroup: AgeGroup; kind: VersesKind; topic: string }
   | {
       type: 'letter';

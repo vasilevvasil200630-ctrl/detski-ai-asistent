@@ -268,21 +268,67 @@ const SHAPE_FOR_WORD: Record<string, HalfShapeId> = {
   ракета: 'rocket',
   кола: 'car',
   сова: 'owl',
+  бухал: 'owl',
   риба: 'fish',
   звезда: 'star',
   лодка: 'boat',
   кораб: 'boat',
   котка: 'cat',
+  коте: 'cat',
   корона: 'crown',
   чадър: 'umbrella',
 };
 
-export function halfTask(themeId: string, age: AgeGroup, avoid?: HalfShapeId, focus?: Pic): WorksheetTask {
-  const own = focus ? SHAPE_FOR_WORD[focus.w.toLowerCase()] : undefined;
+const HALF_STEMS: [string, HalfShapeId][] = [
+  ['пеперуд', 'butterfly'],
+  ['ябълк', 'apple'],
+  ['гъб', 'mushroom'],
+  ['лале', 'tulip'],
+  ['цвет', 'tulip'],
+  ['елх', 'tree'],
+  ['дърв', 'tree'],
+  ['къщ', 'house'],
+  ['сърц', 'heart'],
+  ['ракет', 'rocket'],
+  ['колич', 'car'],
+  ['автомоб', 'car'],
+  ['кола', 'car'],
+  ['бухал', 'owl'],
+  ['сов', 'owl'],
+  ['риб', 'fish'],
+  ['звезд', 'star'],
+  ['кораб', 'boat'],
+  ['лодк', 'boat'],
+  ['коте', 'cat'],
+  ['котк', 'cat'],
+  ['корон', 'crown'],
+  ['чадър', 'umbrella'],
+];
+
+export function matchHalfShape(topic: string, focus?: Pic): HalfShapeId | undefined {
+  if (focus) {
+    const direct = SHAPE_FOR_WORD[focus.w.toLowerCase()];
+    if (direct) return direct;
+  }
+  const t = topic.trim().toLowerCase().replace(/ѝ/g, 'и');
+  if (!t) return undefined;
+  return HALF_STEMS.find(([stem]) => t.includes(stem))?.[1];
+}
+
+export function halfTask(
+  themeId: string,
+  age: AgeGroup,
+  avoid?: HalfShapeId,
+  focus?: Pic,
+  forcedShape?: HalfShapeId,
+  topic = '',
+): WorksheetTask {
+  const matched = forcedShape ?? matchHalfShape(topic, focus);
   const ids = (SHAPES_BY_THEME[themeId] ?? (Object.keys(HALF_SHAPES) as HalfShapeId[])).filter((id) => id !== avoid);
   const fit = age === '1' ? ids.filter((id) => HALF_SHAPES[id].simple) : ids;
-  const ownFits = own && own !== avoid && (age !== '1' || HALF_SHAPES[own].simple);
-  const shape = ownFits ? own : shuffle(fit.length ? fit : (['heart', 'tree', 'apple', 'star'] as HalfShapeId[]).filter((id) => id !== avoid))[0]!;
+  // Ако учителят е посочил конкретна форма (явно или в темата), я уважаваме и в I група (с пунктир)
+  const useExplicit = forcedShape ?? (matched && matched !== avoid ? matched : undefined);
+  const shape = useExplicit ?? shuffle(fit.length ? fit : (['heart', 'tree', 'apple', 'star'] as HalfShapeId[]).filter((id) => id !== avoid))[0]!;
   const mode = age === '1' || age === '2' ? 'trace' : 'grid';
   const s = HALF_SHAPES[shape];
   return {
@@ -445,12 +491,50 @@ const CONNECT_FOR_WORD: Record<string, ConnectDotsShapeId> = {
   звезда: 'star',
 };
 
-export function connectDotsTask(themeId: string, age: AgeGroup, avoid?: ConnectDotsShapeId, focus?: Pic): WorksheetTask {
-  const own = focus ? CONNECT_FOR_WORD[focus.w.toLowerCase()] : undefined;
+const CONNECT_STEMS: [string, ConnectDotsShapeId][] = [
+  ['пеперуд', 'butterfly'],
+  ['ябълк', 'apple'],
+  ['гъб', 'mushroom'],
+  ['лале', 'tulip'],
+  ['цвет', 'tulip'],
+  ['елх', 'tree'],
+  ['дърв', 'tree'],
+  ['къщ', 'house'],
+  ['сърц', 'heart'],
+  ['ракет', 'rocket'],
+  ['колич', 'car'],
+  ['автомоб', 'car'],
+  ['кола', 'car'],
+  ['риб', 'fish'],
+  ['кораб', 'boat'],
+  ['лодк', 'boat'],
+  ['звезд', 'star'],
+];
+
+export function matchConnectDotsShape(topic: string, focus?: Pic): ConnectDotsShapeId | undefined {
+  if (focus) {
+    const direct = CONNECT_FOR_WORD[focus.w.toLowerCase()];
+    if (direct) return direct;
+  }
+  const t = topic.trim().toLowerCase().replace(/ѝ/g, 'и');
+  if (!t) return undefined;
+  return CONNECT_STEMS.find(([stem]) => t.includes(stem))?.[1];
+}
+
+export function connectDotsTask(
+  themeId: string,
+  age: AgeGroup,
+  avoid?: ConnectDotsShapeId,
+  focus?: Pic,
+  forcedShape?: ConnectDotsShapeId,
+  topic = '',
+): WorksheetTask {
+  const matched = forcedShape ?? matchConnectDotsShape(topic, focus);
   const themed = CONNECT_DOTS_IDS.filter((id) => id !== avoid && CONNECT_DOTS_SHAPES[id].themes.includes(themeId));
   const pool = themed.length ? themed : CONNECT_DOTS_IDS.filter((id) => id !== avoid);
   const fit = age === '1' || age === '2' ? pool.filter((id) => CONNECT_DOTS_SHAPES[id].simple) : pool;
-  const shape = own && own !== avoid ? own : shuffle(fit.length ? fit : pool)[0]!;
+  const useExplicit = forcedShape ?? (matched && matched !== avoid ? matched : undefined);
+  const shape = useExplicit ?? shuffle(fit.length ? fit : pool)[0]!;
   // Цифрите влизат в III–IV група; за I–II група — проследяване от звездичката по точките с лек пунктир
   const numbered = age === '3' || age === '4';
   const def = CONNECT_DOTS_SHAPES[shape];
@@ -563,10 +647,46 @@ export const COLOR_CODE_SCENES: Record<ColorCodeSceneId, ColorCodeSceneMeta> = {
 
 export const COLOR_CODE_IDS = Object.keys(COLOR_CODE_SCENES) as ColorCodeSceneId[];
 
-export function colorCodeTask(themeId: string, age: AgeGroup, avoid?: ColorCodeSceneId): WorksheetTask {
+const COLOR_CODE_STEMS: [string, ColorCodeSceneId][] = [
+  ['къщ', 'house_sun'],
+  ['дом', 'house_sun'],
+  ['пеперуд', 'butterfly_flower'],
+  ['лале', 'butterfly_flower'],
+  ['цвет', 'butterfly_flower'],
+  ['ракет', 'rocket_space'],
+  ['космос', 'rocket_space'],
+  ['планет', 'rocket_space'],
+  ['звезд', 'rocket_space'],
+  ['кораб', 'boat_sea'],
+  ['лодк', 'boat_sea'],
+  ['море', 'boat_sea'],
+  ['морск', 'boat_sea'],
+  ['ябълк', 'apple_tree'],
+  ['дърв', 'apple_tree'],
+  ['снеж', 'snowman_winter'],
+  ['елх', 'snowman_winter'],
+  ['зим', 'snowman_winter'],
+  ['влак', 'train_track'],
+  ['гъб', 'mushroom_forest'],
+];
+
+export function matchColorCodeScene(topic: string): ColorCodeSceneId | undefined {
+  const t = topic.trim().toLowerCase().replace(/ѝ/g, 'и');
+  if (!t) return undefined;
+  return COLOR_CODE_STEMS.find(([stem]) => t.includes(stem))?.[1];
+}
+
+export function colorCodeTask(
+  themeId: string,
+  age: AgeGroup,
+  avoid?: ColorCodeSceneId,
+  forcedScene?: ColorCodeSceneId,
+  topic = '',
+): WorksheetTask {
+  const matched = forcedScene ?? matchColorCodeScene(topic);
   const themed = COLOR_CODE_IDS.filter((id) => id !== avoid && COLOR_CODE_SCENES[id].themes.includes(themeId));
   const pool = themed.length ? themed : COLOR_CODE_IDS.filter((id) => id !== avoid);
-  const scene = shuffle(pool)[0]!;
+  const scene = forcedScene ?? (matched && matched !== avoid ? matched : shuffle(pool)[0]!);
   const dots = age === '1' || age === '2';
   return {
     kind: 'color_code',
@@ -580,13 +700,13 @@ export function colorCodeTask(themeId: string, age: AgeGroup, avoid?: ColorCodeS
 
 /* ───────────────────────── Намери сянката ───────────────────────── */
 
-export function shadowTask(topic: string, themeId: string, age: AgeGroup): WorksheetTask {
+export function shadowTask(topic: string, themeId: string, age: AgeGroup, forcedItem?: IllustrationId): WorksheetTask {
   const count = age === '1' || age === '2' ? 3 : 4;
-  const picks = illustrationsForTopic(topic, themeId, Math.max(6, count));
-  const left: IllustrationId[] = shuffle(picks.slice(0, Math.min(picks.length, count + 2)))
-    .slice(0, count)
-    .map((x) => x.id);
-  // Разбъркваме дясната колона, като се стараем да не съвпада 1:1
+  const picks = illustrationsForTopic(topic, themeId, Math.max(6, count)).map((x) => x.id);
+  const pinned = forcedItem ? [forcedItem, ...picks.filter((id) => id !== forcedItem)] : picks;
+  // Запазваме най-точно съвпадащата картинка (първите 1–2) и разбъркваме реда вляво
+  const chosen = topic.trim() || forcedItem ? pinned.slice(0, count) : shuffle(pinned).slice(0, count);
+  const left: IllustrationId[] = shuffle(chosen);
   let right = shuffle(left);
   if (left.length > 1 && right.every((id, i) => id === left[i])) {
     right = [...right.slice(1), right[0]!];
@@ -635,11 +755,11 @@ export function describeCompare(t: Extract<WorksheetTask, { kind: 'compare' }>):
 
 /* ───────────────────────── Изрежи и подреди по големина ───────────────────────── */
 
-export function sizeOrderTask(topic: string, themeId: string, age: AgeGroup): WorksheetTask {
+export function sizeOrderTask(topic: string, themeId: string, age: AgeGroup, forcedItem?: IllustrationId): WorksheetTask {
   const picks = illustrationsForTopic(topic, themeId, 4);
-  const item = shuffle(picks)[0]!.id;
+  // При зададена тема взимаме най-точно съвпадащата картинка (picks[0]), а без тема — случайна
+  const item = forcedItem ?? (topic.trim() ? picks[0]!.id : shuffle(picks)[0]!.id);
   const n = age === '1' || age === '2' ? 3 : 4;
-  // Разбъркан ред на размерите 1..n (1 = най-малко, n = най-голямо)
   let order = shuffle(Array.from({ length: n }, (_, i) => i + 1));
   if (order.every((v, i) => v === i + 1)) order = order.reverse();
   const direction: 'asc' | 'desc' = age === '1' || age === '2' || Math.random() < 0.7 ? 'asc' : 'desc';
@@ -771,9 +891,36 @@ export const SHAPE_FIND_SCENES: Record<ShapeFindSceneId, ShapeFindScene> = {
 
 export const SHAPE_FIND_IDS = Object.keys(SHAPE_FIND_SCENES) as ShapeFindSceneId[];
 
-export function shapeFindTask(age: AgeGroup, avoid?: ShapeFindSceneId): WorksheetTask {
+const SHAPE_FIND_STEMS: [string, ShapeFindSceneId][] = [
+  ['робот', 'robot'],
+  ['влак', 'train'],
+  ['къщ', 'house'],
+  ['дърв', 'house'],
+  ['ракет', 'rocket'],
+  ['космос', 'rocket'],
+  ['кораб', 'boat'],
+  ['лодк', 'boat'],
+  ['мор', 'boat'],
+  ['градин', 'garden'],
+  ['цвет', 'garden'],
+  ['пролет', 'garden'],
+];
+
+export function matchShapeFindScene(topic: string): ShapeFindSceneId | undefined {
+  const t = topic.trim().toLowerCase().replace(/ѝ/g, 'и');
+  if (!t) return undefined;
+  return SHAPE_FIND_STEMS.find(([stem]) => t.includes(stem))?.[1];
+}
+
+export function shapeFindTask(
+  age: AgeGroup,
+  avoid?: ShapeFindSceneId,
+  forcedScene?: ShapeFindSceneId,
+  topic = '',
+): WorksheetTask {
+  const matched = forcedScene ?? matchShapeFindScene(topic);
   const pool = SHAPE_FIND_IDS.filter((id) => id !== avoid);
-  const scene = shuffle(pool)[0]!;
+  const scene = forcedScene ?? (matched && matched !== avoid ? matched : shuffle(pool)[0]!);
   // Правоъгълникът и записването на броя с цифра влизат в III–IV група (Наредба № 5)
   const older = age === '3' || age === '4';
   return {

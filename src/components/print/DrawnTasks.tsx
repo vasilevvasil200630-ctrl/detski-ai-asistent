@@ -103,7 +103,14 @@ export function DifferencesView({ task, compact }: { task: Extract<WorksheetTask
 const points = (pts: [number, number][]) => pts.map(([x, y]) => `${x},${y}`).join(" ");
 
 export function HalfView({ task, compact }: { task: Extract<WorksheetTask, { kind: "half" }>; compact?: boolean }) {
-  const { w, h, left, right } = halfShapePaths(task.shape);
+  const { w, h, left, right } = task.customHalf
+    ? (() => {
+        const s = task.customHalf;
+        const mirror = (pts: [number, number][]): [number, number][] => pts.map(([x, y]) => [s.w - x, y]);
+        const l = [s.outline, ...s.lines];
+        return { w: s.w, h: s.h, left: l, right: l.map(mirror) };
+      })()
+    : halfShapePaths(task.shape);
   const grid = task.mode === "grid";
   return (
     <svg

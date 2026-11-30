@@ -1,5 +1,6 @@
 import { Scissors } from "lucide-react";
 import { IllustrationSvg } from "./IllustrationSvg";
+import { CustomDrawingSvg, renderSvgPrimitive } from "./CustomDrawingSvg";
 import {
   COLOR_CODE_SCENES,
   CONNECT_DOTS_SHAPES,
@@ -90,7 +91,7 @@ export function ConnectDotsView({
   task: Extract<WorksheetTask, { kind: "connect_dots" }>;
   compact?: boolean;
 }) {
-  const def = CONNECT_DOTS_SHAPES[task.shape];
+  const def = task.customDots ?? CONNECT_DOTS_SHAPES[task.shape];
   const pts = def.points;
   const poly = pts.map(([x, y]) => `${x},${y}`).join(" ");
   const closedPoly = def.closed ? `${poly} ${pts[0]![0]},${pts[0]![1]}` : poly;
@@ -425,7 +426,8 @@ export function ColorCodeView({
   task: Extract<WorksheetTask, { kind: "color_code" }>;
   compact?: boolean;
 }) {
-  const meta = COLOR_CODE_SCENES[task.scene];
+  const custom = task.customScene;
+  const meta = custom ?? COLOR_CODE_SCENES[task.scene];
   return (
     <div className="space-y-4">
       <svg
@@ -435,7 +437,18 @@ export function ColorCodeView({
         role="img"
         aria-label={`Сцена за оцветяване по код: ${meta.title}`}
       >
-        <ColorCodeArt scene={task.scene} dots={task.dots} />
+        {custom ? (
+          <g strokeLinecap="round" strokeLinejoin="round">
+            {custom.regions.map((r, i) => (
+              <g key={i}>
+                {renderSvgPrimitive(r.shape, `r-${i}`, "outline")}
+                <CodeBadge x={r.lx} y={r.ly} code={r.code} dots={task.dots} />
+              </g>
+            ))}
+          </g>
+        ) : (
+          <ColorCodeArt scene={task.scene} dots={task.dots} />
+        )}
       </svg>
       <div className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-slate-300 bg-slate-50/70 px-3 py-2.5">
         {meta.legend.map((item) => (
@@ -469,7 +482,7 @@ export function SizeOrderView({
   compact?: boolean;
 }) {
   const n = task.order.length;
-  const label = ILLUSTRATION_BY_ID[task.item].label;
+  const label = task.customDrawing?.label ?? ILLUSTRATION_BY_ID[task.item].label;
   const scaleFor = (rank: number) => {
     const t = n <= 1 ? 1 : (rank - 1) / (n - 1);
     return 0.45 + t * 0.55;
@@ -511,7 +524,11 @@ export function SizeOrderView({
               className={`grid place-items-center rounded-xl border-2 border-dashed border-slate-400 bg-white p-2 ${compact ? "h-24" : "h-32"}`}
             >
               <div style={{ width: px, height: px }}>
-                <IllustrationSvg id={task.item} mode="outline" className="h-full w-full" label={`${label} — размер ${rank}`} />
+                {task.customDrawing ? (
+                  <CustomDrawingSvg drawing={task.customDrawing} mode="outline" className="h-full w-full" label={`${label} — размер ${rank}`} />
+                ) : (
+                  <IllustrationSvg id={task.item} mode="outline" className="h-full w-full" label={`${label} — размер ${rank}`} />
+                )}
               </div>
             </div>
           );

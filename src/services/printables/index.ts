@@ -16,6 +16,12 @@ import {
   solveMaze,
 } from './drawings';
 import { ILLUSTRATION_BY_ID, POSTER_BY_ID, isIllustrationId } from './illustrations';
+import {
+  sanitizeCustomColorCode,
+  sanitizeCustomConnectDots,
+  sanitizeCustomDrawing,
+  sanitizeCustomHalf,
+} from './customSvg';
 import { buildDemoVerses } from './verses';
 import { buildDemoLetter, letterSignature } from './letters';
 import {
@@ -40,10 +46,10 @@ export * from './types';
 export function buildDemoPrintable(req: PrintableRequest): Printable {
   if (req.type === 'worksheet') {
     if (req.style === 'custom' && req.kinds && req.kinds.length > 0) {
-      return buildWorksheetFromKinds(req.ageGroup, req.direction, req.topic, req.kinds);
+      return buildWorksheetFromKinds(req.ageGroup, req.direction, req.topic, req.kinds, req.params);
     }
     if (req.style && req.style !== 'mixed' && req.style !== 'custom') {
-      return buildStyledWorksheet(req.ageGroup, req.direction, req.topic, req.style);
+      return buildStyledWorksheet(req.ageGroup, req.direction, req.topic, req.style, req.params);
     }
     return buildDemoWorksheet(req.ageGroup, req.direction, req.topic);
   }
@@ -261,7 +267,8 @@ export function savedDrawnTask(raw: unknown): WorksheetTask | null {
   }
   if (t.kind === 'half') {
     const shape = HALF_SHAPE_IDS.find((s) => s === t.shape);
-    return shape ? { kind: 'half', prompt, shape, mode: t.mode === 'trace' ? 'trace' : 'grid' } : null;
+    const customHalf = t.customHalf ? sanitizeCustomHalf(t.customHalf, 'фигура') : null;
+    return shape ? { kind: 'half', prompt, shape, mode: t.mode === 'trace' ? 'trace' : 'grid', ...(customHalf ? { customHalf } : {}) } : null;
   }
   if (t.kind === 'compare') {
     const target = t.target === 'less' ? 'less' : 'more';
@@ -284,11 +291,13 @@ export function savedDrawnTask(raw: unknown): WorksheetTask | null {
   }
   if (t.kind === 'connect_dots') {
     const shape = CONNECT_DOTS_IDS.find((s) => s === t.shape);
-    return shape ? { kind: 'connect_dots', prompt, shape, numbered: t.numbered === true } : null;
+    const customDots = t.customDots ? sanitizeCustomConnectDots(t.customDots, 'рисунка') : null;
+    return shape ? { kind: 'connect_dots', prompt, shape, numbered: t.numbered === true, ...(customDots ? { customDots } : {}) } : null;
   }
   if (t.kind === 'color_code') {
     const scene = COLOR_CODE_IDS.find((s) => s === t.scene);
-    return scene ? { kind: 'color_code', prompt, scene, dots: t.dots === true } : null;
+    const customScene = t.customScene ? sanitizeCustomColorCode(t.customScene, 'сцена') : null;
+    return scene ? { kind: 'color_code', prompt, scene, dots: t.dots === true, ...(customScene ? { customScene } : {}) } : null;
   }
   if (t.kind === 'size_order') {
     if (!isIllustrationId(t.item)) return null;
@@ -296,7 +305,10 @@ export function savedDrawnTask(raw: unknown): WorksheetTask | null {
       .map((v) => Math.round(Number(v)))
       .filter((n) => n >= 1 && n <= 5)
       .slice(0, 5);
-    return order.length >= 3 ? { kind: 'size_order', prompt, item: t.item, order, direction: t.direction === 'desc' ? 'desc' : 'asc' } : null;
+    const customDrawing = t.customDrawing ? sanitizeCustomDrawing(t.customDrawing, 'картинка', true) : null;
+    return order.length >= 3
+      ? { kind: 'size_order', prompt, item: t.item, order, direction: t.direction === 'desc' ? 'desc' : 'asc', ...(customDrawing ? { customDrawing } : {}) }
+      : null;
   }
   if (t.kind === 'shape_find') {
     const scene = SHAPE_FIND_IDS.find((s) => s === t.scene);
@@ -407,10 +419,10 @@ export function printableToText(p: Printable): string {
           const row = (cells: DiffCell[]) => cells.map((c) => c?.e ?? '·').join(' ');
           body = `${row(t.left)}   |   ${row(t.right)}`;
         }
-        if (t.kind === 'half') body = '(симетричната рисунка е в листа за печат)';
-        if (t.kind === 'connect_dots') body = `(рисунка по точки: ${CONNECT_DOTS_SHAPES[t.shape]?.name ?? t.shape})`;
-        if (t.kind === 'color_code') body = `(сцена за оцветяване по код: ${COLOR_CODE_SCENES[t.scene]?.title ?? t.scene})`;
-        if (t.kind === 'size_order') body = `(картинки за изрязване и подреждане: ${ILLUSTRATION_BY_ID[t.item]?.label ?? t.item})`;
+        if (t.kind === 'half') body = `(симетрична рисунка: ${t.customHalf?.name ?? t.shape})`;
+        if (t.kind === 'connect_dots') body = `(рисунка по точки: ${t.customDots?.name ?? CONNECT_DOTS_SHAPES[t.shape]?.name ?? t.shape})`;
+        if (t.kind === 'color_code') body = `(сцена за оцветяване по код: ${t.customScene?.title ?? COLOR_CODE_SCENES[t.scene]?.title ?? t.scene})`;
+        if (t.kind === 'size_order') body = `(картинки за изрязване и подреждане: ${t.customDrawing?.label ?? ILLUSTRATION_BY_ID[t.item]?.label ?? t.item})`;
         if (t.kind === 'shape_find') body = `(геометрични фигури: ${SHAPE_FIND_SCENES[t.scene]?.title ?? t.scene})`;
         return `${i + 1}. ${t.prompt}${body ? `\n   ${body}` : ''}`;
       }),
@@ -419,7 +431,10 @@ export function printableToText(p: Printable): string {
     ].join('\n');
   }
   if (p.type === 'coloring') {
-    const names = p.items.map((id) => ILLUSTRATION_BY_ID[id]?.label ?? id).join(', ');
+    const names = [
+      ...(p.customDrawings?.map((d) => d.label) ?? []),
+      ...p.items.map((id) => ILLUSTRATION_BY_ID[id]?.label ?? id),
+    ].join(', ');
     return [
       p.title,
       '',
@@ -429,7 +444,10 @@ export function printableToText(p: Printable): string {
   }
   if (p.type === 'cards') {
     const modeLabel = p.variant === 'memory' ? 'Игра „Мемори“ (по 2 еднакви карти)' : p.variant === 'shadows' ? 'Карти и сенки за свързване' : 'Нагледни демонстрационни карти';
-    const names = p.items.map((id) => ILLUSTRATION_BY_ID[id]?.label ?? id).join(', ');
+    const names = [
+      ...(p.customDrawings?.map((d) => d.label) ?? []),
+      ...p.items.map((id) => ILLUSTRATION_BY_ID[id]?.label ?? id),
+    ].join(', ');
     return [p.title, '', `${modeLabel} (${p.perPage} на лист А4): ${names}.`, 'Отворете изгледа за печат, за да изрежете и ламинирате картите.'].join('\n');
   }
   if (p.type === 'poster') {

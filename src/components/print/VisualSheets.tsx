@@ -1,13 +1,22 @@
 import { KG_SIGNATURE } from "@/config/kindergarten";
 import { IllustrationSvg } from "./IllustrationSvg";
+import { CustomDrawingSvg } from "./CustomDrawingSvg";
 import { ILLUSTRATION_BY_ID, POSTER_BY_ID, type IllustrationId } from "@/services/printables/illustrations";
+import type { CustomDrawing } from "@/services/printables/customSvg";
 import { AGE_SHORT } from "@/services/materialText";
 import type { ColoringSheet, PosterSheet, VisualCardsSheet } from "@/services/printables/types";
 
 /* ───────────────────────── Картинки за оцветяване (А4) ───────────────────────── */
 
+type ColoringEntry =
+  | { kind: "custom"; drawing: CustomDrawing }
+  | { kind: "builtin"; id: IllustrationId };
+
 export function ColoringSheetView({ sheet }: { sheet: ColoringSheet }) {
-  const items = sheet.items.slice(0, sheet.layout);
+  const entries: ColoringEntry[] = [
+    ...(sheet.customDrawings ?? []).map((drawing) => ({ kind: "custom" as const, drawing })),
+    ...sheet.items.map((id) => ({ kind: "builtin" as const, id })),
+  ].slice(0, sheet.layout);
   const gridClass =
     sheet.layout === 1
       ? "grid-cols-1"
@@ -34,19 +43,23 @@ export function ColoringSheetView({ sheet }: { sheet: ColoringSheet }) {
       </header>
 
       <div className={`mt-5 grid ${gridClass}`}>
-        {items.map((id, idx) => {
-          const meta = ILLUSTRATION_BY_ID[id];
+        {entries.map((entry, idx) => {
+          const label = entry.kind === "custom" ? entry.drawing.label : ILLUSTRATION_BY_ID[entry.id].label;
           return (
             <figure
-              key={`${id}-${idx}`}
+              key={`${entry.kind === "custom" ? entry.drawing.label : entry.id}-${idx}`}
               className={`break-inside-avoid flex flex-col items-center justify-center rounded-2xl p-4 ${boxHeight} ${
                 sheet.dashedFrame ? "border-2 border-dashed border-slate-400" : "border-2 border-slate-300"
               }`}
             >
-              <IllustrationSvg id={id} mode="outline" className={svgSize} label={`${meta.label} — картинка за оцветяване`} />
+              {entry.kind === "custom" ? (
+                <CustomDrawingSvg drawing={entry.drawing} mode="outline" className={svgSize} label={`${label} — картинка за оцветяване`} />
+              ) : (
+                <IllustrationSvg id={entry.id} mode="outline" className={svgSize} label={`${label} — картинка за оцветяване`} />
+              )}
               {sheet.showLabels && (
                 <figcaption className="mt-4 text-center text-2xl font-bold uppercase tracking-[0.14em] text-slate-800">
-                  {meta.label}
+                  {label}
                 </figcaption>
               )}
             </figure>
@@ -63,30 +76,35 @@ export function ColoringSheetView({ sheet }: { sheet: ColoringSheet }) {
 
 /* ───────────────────────── Нагледни карти, Мемори и Сенки ───────────────────────── */
 
-type CardTile = { id: IllustrationId; mode: "color" | "silhouette"; showLabel: boolean };
+type CardSource = { kind: "custom"; drawing: CustomDrawing } | { kind: "builtin"; id: IllustrationId };
+type CardTile = { source: CardSource; mode: "color" | "silhouette"; showLabel: boolean };
 
 function buildCardTiles(sheet: VisualCardsSheet): CardTile[] {
+  const allSources: CardSource[] = [
+    ...(sheet.customDrawings ?? []).map((drawing) => ({ kind: "custom" as const, drawing })),
+    ...sheet.items.map((id) => ({ kind: "builtin" as const, id })),
+  ];
   const half = Math.max(2, Math.floor(sheet.perPage / 2));
   if (sheet.variant === "memory") {
-    const base = sheet.items.slice(0, half);
-    return base.flatMap((id) => [
-      { id, mode: "color" as const, showLabel: sheet.showLabels },
-      { id, mode: "color" as const, showLabel: sheet.showLabels },
+    const base = allSources.slice(0, half);
+    return base.flatMap((source) => [
+      { source, mode: "color" as const, showLabel: sheet.showLabels },
+      { source, mode: "color" as const, showLabel: sheet.showLabels },
     ]);
   }
   if (sheet.variant === "shadows") {
-    const base = sheet.items.slice(0, half);
+    const base = allSources.slice(0, half);
     return [
-      ...base.map((id) => ({ id, mode: "color" as const, showLabel: sheet.showLabels })),
-      ...base.map((id) => ({ id, mode: "silhouette" as const, showLabel: false })),
+      ...base.map((source) => ({ source, mode: "color" as const, showLabel: sheet.showLabels })),
+      ...base.map((source) => ({ source, mode: "silhouette" as const, showLabel: false })),
     ];
   }
-  return sheet.items.slice(0, sheet.perPage).map((id) => ({ id, mode: "color" as const, showLabel: sheet.showLabels }));
+  return allSources.slice(0, sheet.perPage).map((source) => ({ source, mode: "color" as const, showLabel: sheet.showLabels }));
 }
 
 export function VisualCardsSheetView({ sheet }: { sheet: VisualCardsSheet }) {
   const tiles = buildCardTiles(sheet);
-  const cols = sheet.perPage === 4 ? "grid-cols-2" : sheet.perPage === 6 ? "grid-cols-2" : "grid-cols-2";
+  const cols = "grid-cols-2";
   const tileSize = sheet.perPage === 4 ? "aspect-[4/3] p-5" : sheet.perPage === 6 ? "aspect-[3/2] p-4" : "aspect-[16/10] p-3";
   const svgSize = sheet.perPage === 4 ? "h-40 w-40" : sheet.perPage === 6 ? "h-32 w-32" : "h-24 w-24";
   const subtitle =
@@ -110,15 +128,19 @@ export function VisualCardsSheetView({ sheet }: { sheet: VisualCardsSheet }) {
 
       <div className={`mt-5 grid ${cols} gap-0`}>
         {tiles.map((tile, i) => {
-          const meta = ILLUSTRATION_BY_ID[tile.id];
+          const label = tile.source.kind === "custom" ? tile.source.drawing.label : ILLUSTRATION_BY_ID[tile.source.id].label;
           return (
             <div
-              key={`${tile.id}-${tile.mode}-${i}`}
+              key={`${label}-${tile.mode}-${i}`}
               className={`break-inside-avoid flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-400 ${tileSize}`}
             >
-              <IllustrationSvg id={tile.id} mode={tile.mode} className={svgSize} />
+              {tile.source.kind === "custom" ? (
+                <CustomDrawingSvg drawing={tile.source.drawing} mode={tile.mode} className={svgSize} />
+              ) : (
+                <IllustrationSvg id={tile.source.id} mode={tile.mode} className={svgSize} />
+              )}
               {tile.showLabel && (
-                <span className="text-center text-lg font-bold uppercase tracking-wide text-slate-900">{meta.label}</span>
+                <span className="text-center text-lg font-bold uppercase tracking-wide text-slate-900">{label}</span>
               )}
               {tile.mode === "silhouette" && <span className="text-xs font-semibold text-slate-500">Сянка</span>}
             </div>
