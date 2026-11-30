@@ -27,8 +27,9 @@ const load = cache(async (id: string) => {
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const data = await load((await params).id);
-  return data ? { title: data.teacher.name } : { title: "Учителят не е намерен" };
+  const { id } = await params;
+  const data = await load(id);
+  return data ? { title: data.teacher.name, alternates: { canonical: `/vitrina/uchitel/${id}` } } : { title: "Учителят не е намерен" };
 }
 
 /** Страницата на учител: кратко представяне и всичките му дейности на витрината. */

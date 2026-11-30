@@ -17,8 +17,11 @@ const load = cache(async (id: string) => {
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const item = await load((await params).id);
-  return item ? { title: item.title, description: item.story.slice(0, 160) } : { title: "Дейността не е намерена" };
+  const { id } = await params;
+  const item = await load(id);
+  return item
+    ? { title: item.title, description: item.story.slice(0, 160), alternates: { canonical: `/vitrina/${id}` } }
+    : { title: "Дейността не е намерена" };
 }
 
 /** Една дейност от витрината: разказ, снимки, играта и печат за вкъщи. */

@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Какво правим в „Пролет“",
   description: "Одобрени игри, работни листове, дейности и месечен бюлетин от групите на ДГ „Пролет“, с. Ягодово.",
+  alternates: { canonical: "/vitrina" },
 };
 
 const AGES = ["1", "2", "3", "4"] as const;
@@ -23,16 +24,24 @@ export default async function ShowcasePublicPage({ searchParams }: { searchParam
   const { group, dir } = await searchParams;
   const ageGroup = AGES.find((a) => a === group);
   const direction = DIRS.find((d) => d === dir);
-  const [teachers, months, rows] = await Promise.all([
-    showcaseTeachers(),
-    showcaseMonths(),
-    prisma.showcaseItem.findMany({
-      where: publicShowcaseWhere({ ...(ageGroup ? { ageGroup } : {}), ...(direction ? { direction } : {}) }),
-      include: SHOWCASE_INCLUDE,
-      orderBy: { publishedAt: "desc" },
-      take: 60,
-    }),
-  ]);
+  let teachers: Awaited<ReturnType<typeof showcaseTeachers>> = [];
+  let months: Awaited<ReturnType<typeof showcaseMonths>> = [];
+  let rows: Awaited<ReturnType<typeof prisma.showcaseItem.findMany<{ include: typeof SHOWCASE_INCLUDE }>>> = [];
+
+  try {
+    [teachers, months, rows] = await Promise.all([
+      showcaseTeachers(),
+      showcaseMonths(),
+      prisma.showcaseItem.findMany({
+        where: publicShowcaseWhere({ ...(ageGroup ? { ageGroup } : {}), ...(direction ? { direction } : {}) }),
+        include: SHOWCASE_INCLUDE,
+        orderBy: { publishedAt: "desc" },
+        take: 60,
+      }),
+    ]);
+  } catch (err) {
+    console.error("[vitrina] DB unavailable, rendering fallback:", err instanceof Error ? err.message : err);
+  }
   const items = rows.map((r) => toShowcaseView(r, { forPublic: true }));
   const href = (g?: string, d?: string) => {
     const qs = new URLSearchParams({ ...(g ? { group: g } : {}), ...(d ? { dir: d } : {}) }).toString();

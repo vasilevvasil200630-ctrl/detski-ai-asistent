@@ -44,9 +44,9 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
         ],
       },
-      // Сайтът — с общата политика. Свалянето от облака задава своя, по-строга (sandbox), затова е изключено тук.
+      // Сайтът — с общата политика. Свалянето от облака и снимките от витрината задават своя, по-строга (sandbox).
       {
-        source: "/((?!api/cloud/files/[^/]+/download).*)",
+        source: "/((?!api/cloud/files/[^/]+/download|api/showcase/[^/]+/images/[^/]+).*)",
         headers: [{ key: "Content-Security-Policy", value: CSP_DIRECTIVES }],
       },
       // Service Worker-ът не се кешира, за да стига новата версия веднага

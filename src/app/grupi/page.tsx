@@ -9,11 +9,17 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Нашите групи",
   description: "Групите на ДГ „Пролет“, с. Ягодово — тема на седмицата, обяви, покани и стихчета за родителите.",
+  alternates: { canonical: "/grupi" },
 };
 
 /** Групите на градината — за родителите: всяка води към своята страница. */
 export default async function GroupsPage() {
-  const groups = await publicGroups();
+  let groups: Awaited<ReturnType<typeof publicGroups>> = [];
+  try {
+    groups = await publicGroups();
+  } catch (err) {
+    console.error("[grupi] DB unavailable, rendering fallback:", err instanceof Error ? err.message : err);
+  }
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
       <p className="text-sm font-semibold text-[#1a7f45]">

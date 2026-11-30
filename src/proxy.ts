@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+/** Максимален размер на JSON тяло за API заявки (2 MB) — пази паметта от огромни злонамерени заявки. */
+const MAX_JSON_BODY_BYTES = 2 * 1024 * 1024;
 
 /** Маршрути в /api, които управляват собствения си Cache-Control (снимки и календарни фийдове). */
 function hasCustomCachePolicy(pathname: string): boolean {
@@ -54,6 +56,15 @@ export function proxy(request: NextRequest) {
           { status: 403, headers: { "Cache-Control": "no-store" } },
         );
       }
+    }
+
+    const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+    const contentLength = Number(request.headers.get("content-length") ?? "0");
+    if (contentType.includes("application/json") && Number.isFinite(contentLength) && contentLength > MAX_JSON_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "Заявката е твърде голяма." },
+        { status: 413, headers: { "Cache-Control": "no-store" } },
+      );
     }
   }
 

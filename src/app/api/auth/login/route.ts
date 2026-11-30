@@ -11,6 +11,8 @@ import { getClientIp } from "@/lib/rate-limit";
 // информация кой имейл съществува и лимит от 5 неуспешни опита / 15 мин за (IP, имейл).
 
 const GENERIC_ERROR = "Невалиден имейл или парола.";
+// Фиктивен 12-рундов bcrypt хеш за изравняване на времето при несъществуващ имейл (срещу timing enumeration)
+const DUMMY_PASSWORD_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKxGhu6d2jX1.1Q2n7u5T6l6k2b8s1x0q4z8K";
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
+    await verifyPassword(password, DUMMY_PASSWORD_HASH);
     await recordFailedLogin(ip, email);
     return NextResponse.json({ error: GENERIC_ERROR }, { status: 401 });
   }

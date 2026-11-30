@@ -6,6 +6,7 @@ import { EMAIL_CONFIG } from "@/lib/email/config";
 export const metadata: Metadata = {
   title: "Условия за ползване",
   description: "Условия за ползване на учителския облак и публичните страници на ДГ „Пролет“, с. Ягодово.",
+  alternates: { canonical: "/terms" },
 };
 
 // По модела на правните страници на МатураПлюс (src/app/terms), за учителите в детската градина.

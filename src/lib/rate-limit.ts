@@ -191,13 +191,22 @@ function memoryLimit(bucket: string, limit: number, windowMs: number): RateLimit
   return { allowed: true, remaining: limit - hits.length, resetInSeconds: Math.ceil(windowMs / 1000) };
 }
 
+/**
+ * Извлича IP адреса на клиента. Предпочита хедърите, задавани директно от edge слоя на Vercel
+ * (`x-vercel-forwarded-for`, `x-real-ip`), които клиентът не може да подправи, за да заобиколи rate limit.
+ */
 export function getClientIp(request: Request): string {
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const first = vercelForwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) return realIp.trim();
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first) return first;
   }
-  const realIp = request.headers.get("x-real-ip");
-  if (realIp) return realIp.trim();
   return "unknown";
 }

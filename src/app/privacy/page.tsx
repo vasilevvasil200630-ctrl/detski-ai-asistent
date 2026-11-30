@@ -6,6 +6,7 @@ import { KG } from "@/config/kindergarten";
 export const metadata: Metadata = {
   title: "Политика за поверителност",
   description: "Как ДГ „Пролет“, с. Ягодово обработва и защитава личните данни в платформата съгласно GDPR.",
+  alternates: { canonical: "/privacy" },
 };
 
 // Информацията по чл. 13 от Регламент (ЕС) 2016/679 (GDPR): администратор, цели и правни основания,

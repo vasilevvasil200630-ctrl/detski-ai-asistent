@@ -141,24 +141,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Облакът на градината е пълен. Изтрийте стари файлове, за да освободите място." }, { status: 507 });
   }
 
-  const row = await prisma.cloudFile.create({
-    data: {
-      kindergartenId: me.kindergartenId,
-      uploaderId: me.id,
-      title: meta.title,
-      description: meta.description,
-      folder: meta.folder,
-      ageGroup: meta.ageGroup ?? null,
-      direction: meta.direction ?? null,
-      fileName,
-      mimeType: type.mime,
-      size,
-      storage: blobPathname ? "blob" : "db",
-      blobPathname,
-      shared: meta.shared,
-      ...(bytes ? { data: { create: { bytes } } } : {}),
-    },
-    include: CLOUD_FILE_INCLUDE,
-  });
-  return NextResponse.json({ file: toCloudFileItem(row, me) }, { status: 201 });
+  try {
+    const row = await prisma.cloudFile.create({
+      data: {
+        kindergartenId: me.kindergartenId,
+        uploaderId: me.id,
+        title: meta.title,
+        description: meta.description,
+        folder: meta.folder,
+        ageGroup: meta.ageGroup ?? null,
+        direction: meta.direction ?? null,
+        fileName,
+        mimeType: type.mime,
+        size,
+        storage: blobPathname ? "blob" : "db",
+        blobPathname,
+        shared: meta.shared,
+        ...(bytes ? { data: { create: { bytes } } } : {}),
+      },
+      include: CLOUD_FILE_INCLUDE,
+    });
+    return NextResponse.json({ file: toCloudFileItem(row, me) }, { status: 201 });
+  } catch (err) {
+    // При провал на записа в базата изтриваме вече качения файл, за да няма „изоставени“ файлове в Blob
+    await deleteBlobs([blobPathname]).catch(() => undefined);
+    throw err;
+  }
 }

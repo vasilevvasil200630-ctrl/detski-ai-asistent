@@ -25,7 +25,10 @@ async function load(ym: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ ym: string }> }): Promise<Metadata> {
   const { ym } = await params;
-  return { title: `Какво правихме през ${monthLabel(ym)}` };
+  return {
+    title: `Какво правихме през ${monthLabel(ym)}`,
+    ...(monthRange(ym) ? { alternates: { canonical: `/vitrina/mesec/${ym}` } } : {}),
+  };
 }
 
 /** Месечният бюлетин за таблото: одобрените дейности за месеца, по групи, с QR код към витрината. */

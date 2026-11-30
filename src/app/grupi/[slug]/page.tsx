@@ -11,9 +11,14 @@ import type { LessonDirection } from "@/types";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const data = await groupPageData((await params).slug);
+  const { slug } = await params;
+  const data = await groupPageData(slug);
   return data
-    ? { title: data.group.label, description: `${data.group.label} в ДГ „Пролет“: темата на седмицата, обяви, покани и стихчета за родителите.` }
+    ? {
+        title: data.group.label,
+        description: `${data.group.label} в ДГ „Пролет“: темата на седмицата, обяви, покани и стихчета за родителите.`,
+        alternates: { canonical: `/grupi/${slug}` },
+      }
     : { title: "Групата не е намерена" };
 }
 

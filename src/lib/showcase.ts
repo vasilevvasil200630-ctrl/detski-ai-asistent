@@ -24,9 +24,9 @@ export const SHOWCASE_INCLUDE = {
 
 type Row = Prisma.ShowcaseItemGetPayload<{ include: typeof SHOWCASE_INCLUDE }>;
 
-/** Одобреното и видимо публично (авторът още е в екипа). */
+/** Одобреното и видимо публично (авторът още е в екипа и не е премахнат). */
 export function publicShowcaseWhere(extra: Prisma.ShowcaseItemWhereInput = {}): Prisma.ShowcaseItemWhereInput {
-  return { kindergartenId: KG.id, status: "APPROVED", author: { kindergartenId: KG.id }, ...extra };
+  return { kindergartenId: KG.id, status: "APPROVED", author: { kindergartenId: KG.id, removedAt: null }, ...extra };
 }
 
 /** Публичното копие: бележката до родителите от комплекта е за групата, не за витрината. */
@@ -60,10 +60,10 @@ export function toShowcaseView(row: Row, opts: { forPublic: boolean }): Showcase
   };
 }
 
-/** Учителите на витрината: тези с поне една одобрена дейност. */
+/** Учителите на витрината: тези с поне една одобрена дейност (активни в екипа). */
 export async function showcaseTeachers(): Promise<(ShowcaseTeacher & { count: number })[]> {
   const rows = await prisma.user.findMany({
-    where: { kindergartenId: KG.id, showcaseItems: { some: { status: "APPROVED", kindergartenId: KG.id } } },
+    where: { kindergartenId: KG.id, removedAt: null, showcaseItems: { some: { status: "APPROVED", kindergartenId: KG.id } } },
     select: {
       id: true,
       name: true,

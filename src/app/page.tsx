@@ -20,6 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: "ДГ „Пролет“, с. Ягодово — какво правим с децата" },
     description:
       "Игри, дейности и празници от групите на ДГ „Пролет“, с. Ягодово — за родителите и гостите на градината. Без снимки на деца, без регистрация.",
+    alternates: { canonical: "/" },
   };
 }
 

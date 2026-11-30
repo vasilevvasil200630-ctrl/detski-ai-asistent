@@ -4,7 +4,7 @@ import { z } from "zod";
 
 export const LoginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Невалиден имейл или парола"),
-  password: z.string().min(1, "Невалиден имейл или парола"),
+  password: z.string().min(1, "Невалиден имейл или парола").max(256, "Невалиден имейл или парола"),
   /** false → бисквитката изтича при затваряне на браузъра */
   remember: z.boolean().optional(),
 });
@@ -54,7 +54,7 @@ export const ResetPasswordSchema = z.object({
 });
 
 export const ChangePasswordSchema = z.object({
-  currentPassword: z.string().min(1, "Въведете сегашната си парола."),
+  currentPassword: z.string().min(1, "Въведете сегашната си парола.").max(256, "Паролата е твърде дълга."),
   newPassword: NewPassword,
 });
 
