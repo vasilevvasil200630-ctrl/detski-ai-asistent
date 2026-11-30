@@ -61,9 +61,12 @@ import {
   HALF_SHAPE_IDS,
   SHAPE_FIND_IDS,
   SHAPE_FIND_SCENES,
+  matchColorCodeScene,
+  matchConnectDotsShape,
+  matchHalfShape,
 } from "@/services/printables/drawings";
 import type { CustomDrawing } from "@/services/printables/customSvg";
-import { QUICK_TOPICS } from "@/services/printables/themes";
+import { QUICK_TOPICS, themeFor } from "@/services/printables/themes";
 import {
   ILLUSTRATIONS,
   ILLUSTRATION_BY_ID,
@@ -71,10 +74,12 @@ import {
   ILLUSTRATION_CATEGORY_ORDER,
   POSTERS,
   POSTER_BY_ID,
+  findExactIllustration,
   illustrationsForTopic,
   isPosterId,
   type IllustrationCategory,
   type IllustrationId,
+  type IllustrationMeta,
   type PosterId,
 } from "@/services/printables/illustrations";
 import type { AgeGroup, LessonDirection, SessionTeacher } from "@/types";
@@ -139,22 +144,50 @@ const INPUT =
 
 const MAX_CUSTOM_KINDS = 4;
 
-/** Сървърът (Gemini с проверка + AI рисуване по описание), а без връзка — вграденият двигател. */
+const hasExtraDrawingModifiers = (subject: string, exact?: IllustrationMeta | null) => {
+  const norm = subject.trim().toLowerCase().replace(/ѝ/g, "и");
+  if (exact && (norm === exact.label.toLowerCase() || exact.aliases.some((a) => a.toLowerCase() === norm))) {
+    return false;
+  }
+  return /\s(?:с|със|в|във|на|до|под|над|от|зад|между)\s|,/.test(norm) || norm.split(/\s+/).length >= 4;
+};
+
+const matchesIllustrationQuery = (ill: IllustrationMeta, q: string) => {
+  if (!q) return true;
+  return (
+    ill.label.toLowerCase().includes(q) ||
+    ill.aliases.some((a) => a.toLowerCase().includes(q)) ||
+    ill.keywords.some((k) => k.toLowerCase().includes(q))
+  );
+};
+
+/** Сървърът (Gemini с проверка + AI рисуване по описание), а за всички вградени точни фигури — мигновено от двигателя. */
 async function generatePrintable(
   req: PrintableRequest,
 ): Promise<{ item: Printable; source: "ai" | "demo" | "builtin"; notice?: string }> {
-  // Ако има изрично избрана вградена форма или стил без нужда от AI (trace, maze, differences, shadow, custom), строим мигновено
-  const needsServer =
-    req.type !== "worksheet" ||
-    !req.style ||
-    req.style === "mixed" ||
-    ((req.style === "half" || req.style === "connect_dots" || req.style === "color_code" || req.style === "cut_sort") &&
-      (Boolean(req.params?.customSubject?.trim()) ||
-        (Boolean(req.topic.trim()) &&
-          !req.params?.halfShape &&
-          !req.params?.connectShape &&
-          !req.params?.colorScene &&
-          !req.params?.sizeItem)));
+  let needsServer = req.type !== "worksheet" || !req.style || req.style === "mixed";
+
+  if (
+    !needsServer &&
+    req.type === "worksheet" &&
+    (req.style === "half" || req.style === "connect_dots" || req.style === "color_code" || req.style === "cut_sort")
+  ) {
+    const subject = req.params?.customSubject?.trim() || req.topic.trim();
+    if (subject) {
+      const exactIll = findExactIllustration(subject);
+      const extra = hasExtraDrawingModifiers(subject, exactIll);
+      const theme = themeFor(subject);
+      if (req.style === "half" && !req.params?.halfShape) {
+        needsServer = !matchHalfShape(subject, theme.focus) || extra;
+      } else if (req.style === "connect_dots" && !req.params?.connectShape) {
+        needsServer = !matchConnectDotsShape(subject, theme.focus) || extra;
+      } else if (req.style === "color_code" && !req.params?.colorScene) {
+        needsServer = !matchColorCodeScene(subject) || extra;
+      } else if (req.style === "cut_sort" && !req.params?.sizeItem) {
+        needsServer = !exactIll || extra;
+      }
+    }
+  }
 
   if (!needsServer) {
     return { item: buildDemoPrintable(req), source: "builtin" };
@@ -222,6 +255,8 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
   const [connectShape, setConnectShape] = useState<ConnectDotsShapeId | "">("");
   const [colorScene, setColorScene] = useState<ColorCodeSceneId | "">("");
   const [sizeItem, setSizeItem] = useState<IllustrationId | "">("");
+  const [sizePickerCategory, setSizePickerCategory] = useState<IllustrationCategory | "all">("all");
+  const [sizePickerSearch, setSizePickerSearch] = useState("");
   const [shapeScene, setShapeScene] = useState<ShapeFindSceneId | "">("");
   const [customWorksheetSubject, setCustomWorksheetSubject] = useState("");
 
@@ -236,7 +271,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
   const [genNotice, setGenNotice] = useState<string | null>(null);
   const [hideTeacherNote, setHideTeacherNote] = useState(false);
 
-  // Картинки за оцветяване (вградени + AI рисуване по описание)
+  // Картинки за оцветяване (132 вградени + AI рисуване по описание)
   const [coloringCategory, setColoringCategory] = useState<IllustrationCategory | "all">("all");
   const [coloringSearch, setColoringSearch] = useState("");
   const [coloringLayout, setColoringLayout] = useState<1 | 2 | 4>(1);
@@ -246,18 +281,21 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
   const [aiColoringDetails, setAiColoringDetails] = useState("");
   const [aiColoringBusy, setAiColoringBusy] = useState(false);
   const [aiColoringError, setAiColoringError] = useState<string | null>(null);
+  const [aiColoringInfo, setAiColoringInfo] = useState<string | null>(null);
   const [coloringLabels, setColoringLabels] = useState(true);
   const [coloringDashed, setColoringDashed] = useState(false);
 
-  // Нагледни карти, мемори, сенки и табла (вградени + AI цветна карта по описание)
+  // Нагледни карти, мемори, сенки и табла (132 вградени + AI цветна карта по описание)
   const [visualSubMode, setVisualSubMode] = useState<VisualSubMode>("flashcards");
   const [visualCategory, setVisualCategory] = useState<IllustrationCategory | "all">("all");
+  const [visualSearch, setVisualSearch] = useState("");
   const [visualPerPage, setVisualPerPage] = useState<4 | 6 | 8>(6);
   const [visualIds, setVisualIds] = useState<IllustrationId[]>(["apple", "mushroom", "hedgehog", "leaf", "owl", "umbrella"]);
   const [customVisualCards, setCustomVisualCards] = useState<CustomDrawing[]>([]);
   const [aiVisualPrompt, setAiVisualPrompt] = useState("");
   const [aiVisualBusy, setAiVisualBusy] = useState(false);
   const [aiVisualError, setAiVisualError] = useState<string | null>(null);
+  const [aiVisualInfo, setAiVisualInfo] = useState<string | null>(null);
   const [visualLabels, setVisualLabels] = useState(true);
   const [posterId, setPosterId] = useState<PosterId>("emotions");
 
@@ -440,12 +478,106 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
     }
   }
 
-  /** AI генериране на контурна картинка за оцветяване по точно описание на учителя */
-  async function generateAiColoring() {
+  const categoryCounts = useMemo(() => {
+    const counts = {} as Record<IllustrationCategory, number>;
+    for (const c of ILLUSTRATION_CATEGORY_ORDER) counts[c] = 0;
+    for (const ill of ILLUSTRATIONS) counts[ill.category] = (counts[ill.category] ?? 0) + 1;
+    return counts;
+  }, []);
+
+  const exactColoringMatch = useMemo(() => findExactIllustration(aiColoringPrompt), [aiColoringPrompt]);
+  const exactVisualMatch = useMemo(() => findExactIllustration(aiVisualPrompt), [aiVisualPrompt]);
+
+  /** Преглед в реално време на точно разпознатата фигура/сцена преди генериране на работния лист */
+  const worksheetLiveMatch = useMemo<{ kind: "builtin" | "ai"; label: string } | null>(() => {
+    const subject = customWorksheetSubject.trim() || topic.trim();
+    if (style === "half") {
+      if (halfShape) return { kind: "builtin", label: `Вградена симетрична фигура: „${HALF_SHAPES[halfShape].name}“` };
+      if (!subject) return null;
+      const exactIll = findExactIllustration(subject);
+      const m = matchHalfShape(subject, themeFor(subject).focus);
+      if (m && !hasExtraDrawingModifiers(subject, exactIll)) {
+        return { kind: "builtin", label: `Точно съвпадение от 24-те симетрични фигури: „${HALF_SHAPES[m].name}“` };
+      }
+      return { kind: "ai", label: `Ще се нарисува симетрично с AI: „${subject}“` };
+    }
+    if (style === "connect_dots") {
+      if (connectShape) return { kind: "builtin", label: `Вградена фигура по точки: „${CONNECT_DOTS_SHAPES[connectShape].name}“` };
+      if (!subject) return null;
+      const exactIll = findExactIllustration(subject);
+      const m = matchConnectDotsShape(subject, themeFor(subject).focus);
+      if (m && !hasExtraDrawingModifiers(subject, exactIll)) {
+        return { kind: "builtin", label: `Точно съвпадение от 20-те фигури по точки: „${CONNECT_DOTS_SHAPES[m].name}“` };
+      }
+      return { kind: "ai", label: `Ще се създаде контур по точки с AI: „${subject}“` };
+    }
+    if (style === "color_code") {
+      if (colorScene) return { kind: "builtin", label: `Вградена сцена по код: „${COLOR_CODE_SCENES[colorScene].title}“` };
+      if (!subject) return null;
+      const exactIll = findExactIllustration(subject);
+      const m = matchColorCodeScene(subject);
+      if (m && !hasExtraDrawingModifiers(subject, exactIll)) {
+        return { kind: "builtin", label: `Точно съвпадение от 10-те сцени по код: „${COLOR_CODE_SCENES[m].title}“` };
+      }
+      return { kind: "ai", label: `Ще се нарисува сцена по код с AI: „${subject}“` };
+    }
+    if (style === "cut_sort") {
+      if (sizeItem) return { kind: "builtin", label: `Избрана фигура от 132-те: „${ILLUSTRATION_BY_ID[sizeItem].label}“` };
+      if (!subject) return null;
+      const exactIll = findExactIllustration(subject);
+      if (exactIll && !hasExtraDrawingModifiers(subject, exactIll)) {
+        return { kind: "builtin", label: `Точно съвпадение от 132-те фигури: „${exactIll.label}“` };
+      }
+      return { kind: "ai", label: `Ще се нарисува с AI за изрязване: „${subject}“` };
+    }
+    if (style === "shadow") {
+      if (sizeItem) return { kind: "builtin", label: `Включена точна фигура и сянка: „${ILLUSTRATION_BY_ID[sizeItem].label}“` };
+      if (!subject) return null;
+      const exactIll = findExactIllustration(subject);
+      if (exactIll) {
+        return { kind: "builtin", label: `Точно съвпадение сред сенките: „${exactIll.label}“` };
+      }
+      return null;
+    }
+    return null;
+  }, [style, halfShape, connectShape, colorScene, sizeItem, customWorksheetSubject, topic]);
+
+  const applyExactBuiltinColoring = (id: IllustrationId) => {
+    const meta = ILLUSTRATION_BY_ID[id];
+    setAiColoringError(null);
+    if (coloringLayout === 1) {
+      setCustomColorings([]);
+      setColoringIds([id]);
+    } else {
+      setColoringIds((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, coloringLayout));
+      setCustomColorings((prev) => prev.slice(0, Math.max(0, coloringLayout - 1)));
+    }
+    setAiColoringInfo(`Добавена е готовата прецизна фигура „${meta.label}“ от каталога от ${ILLUSTRATIONS.length} изображения.`);
+  };
+
+  const applyExactBuiltinVisual = (id: IllustrationId) => {
+    const meta = ILLUSTRATION_BY_ID[id];
+    const need = visualSubMode === "flashcards" ? visualPerPage : Math.max(2, Math.floor(visualPerPage / 2));
+    setAiVisualError(null);
+    setVisualIds((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, need));
+    setCustomVisualCards((prev) => prev.slice(0, Math.max(0, need - 1)));
+    setAiVisualInfo(`Добавена е готовата прецизна карта „${meta.label}“ от каталога от ${ILLUSTRATIONS.length} изображения.`);
+  };
+
+  /** Генериране/избор на контурна картинка за оцветяване: 100% точно вградено съвпадение при наличност, иначе AI рисуване */
+  async function generateAiColoring(forceAi = false) {
     const subject = aiColoringPrompt.trim();
     if (subject.length < 2 || aiColoringBusy) return;
-    setAiColoringBusy(true);
     setAiColoringError(null);
+    setAiColoringInfo(null);
+
+    const exact = findExactIllustration(subject);
+    if (!forceAi && exact && !aiColoringDetails.trim() && !hasExtraDrawingModifiers(subject, exact)) {
+      applyExactBuiltinColoring(exact.id);
+      return;
+    }
+
+    setAiColoringBusy(true);
     try {
       const res = await fetch("/api/ai/drawing", {
         method: "POST",
@@ -466,6 +598,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
         if (coloringLayout === 1) return [data.drawing!];
         return [data.drawing!, ...prev].slice(0, coloringLayout);
       });
+      setAiColoringInfo(`AI нарисува „${data.drawing.label}“ по зададените параметри.`);
     } catch {
       setAiColoringError("Няма връзка със сървъра. Проверете интернет връзката и опитайте пак.");
     } finally {
@@ -473,12 +606,21 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
     }
   }
 
-  /** AI генериране на цветна карта за „Нагледни карти / Мемори / Сенки“ */
-  async function generateAiVisualCard() {
+  /** Генериране/избор на цветна карта за „Нагледни карти / Мемори / Сенки“ */
+  async function generateAiVisualCard(forceAi = false) {
     const subject = aiVisualPrompt.trim();
     if (subject.length < 2 || aiVisualBusy) return;
-    setAiVisualBusy(true);
     setAiVisualError(null);
+    setAiVisualInfo(null);
+
+    const exact = findExactIllustration(subject);
+    if (!forceAi && exact && !hasExtraDrawingModifiers(subject, exact)) {
+      applyExactBuiltinVisual(exact.id);
+      setAiVisualPrompt("");
+      return;
+    }
+
+    setAiVisualBusy(true);
     try {
       const res = await fetch("/api/ai/drawing", {
         method: "POST",
@@ -497,6 +639,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
       const need = visualSubMode === "flashcards" ? visualPerPage : Math.max(2, Math.floor(visualPerPage / 2));
       setCustomVisualCards((prev) => [data.drawing!, ...prev].slice(0, need));
       setAiVisualPrompt("");
+      setAiVisualInfo(`AI нарисува цветна карта „${data.drawing.label}“.`);
     } catch {
       setAiVisualError("Няма връзка със сървъра. Опитайте отново.");
     } finally {
@@ -527,10 +670,17 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
     const q = coloringSearch.trim().toLowerCase();
     return ILLUSTRATIONS.filter((ill) => {
       if (coloringCategory !== "all" && ill.category !== coloringCategory) return false;
-      if (!q) return true;
-      return ill.label.toLowerCase().includes(q) || ill.keywords.some((k) => k.includes(q));
+      return matchesIllustrationQuery(ill, q);
     });
   }, [coloringCategory, coloringSearch]);
+
+  const filteredSizeItems = useMemo(() => {
+    const q = sizePickerSearch.trim().toLowerCase();
+    return ILLUSTRATIONS.filter((ill) => {
+      if (sizePickerCategory !== "all" && ill.category !== sizePickerCategory) return false;
+      return matchesIllustrationQuery(ill, q);
+    });
+  }, [sizePickerCategory, sizePickerSearch]);
 
   const toggleColoringId = (id: IllustrationId) => {
     // При 1 картинка на лист изборът от галерията замества предишната (вкл. AI рисунка)
@@ -551,10 +701,13 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
     });
   };
 
-  const filteredVisuals = useMemo(
-    () => ILLUSTRATIONS.filter((ill) => visualCategory === "all" || ill.category === visualCategory),
-    [visualCategory],
-  );
+  const filteredVisuals = useMemo(() => {
+    const q = visualSearch.trim().toLowerCase();
+    return ILLUSTRATIONS.filter((ill) => {
+      if (visualCategory !== "all" && ill.category !== visualCategory) return false;
+      return matchesIllustrationQuery(ill, q);
+    });
+  }, [visualCategory, visualSearch]);
 
   const visualNeedCount = visualSubMode === "flashcards" ? visualPerPage : Math.max(2, Math.floor(visualPerPage / 2));
 
@@ -606,8 +759,9 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
       <div className="no-print border-b border-slate-200 pb-5">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Материали за печат</h1>
         <p className="mt-1 max-w-3xl text-slate-600">
-          Работни листове (10 вида и 16 задачи по Наредба № 5), 32 вградени + <strong>AI рисуване по твое описание</strong> за
-          картинки за оцветяване, нагледни карти, мемори, сенки, 6 образователни табла, стихчета, писма и грамоти — готови за А4 печат.
+          Работни листове (10 вида и 16 задачи по Наредба № 5), <strong>{ILLUSTRATIONS.length} вградени прецизни векторни фигури</strong> +{" "}
+          <strong>AI рисуване по твое описание</strong> за картинки за оцветяване, нагледни карти, мемори, сенки, 6 образователни табла,
+          стихчета, писма и грамоти — готови за А4 печат.
         </p>
       </div>
 
@@ -772,11 +926,52 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
               </fieldset>
             )}
 
-            {tab === "worksheet" && style === "cut_sort" && (
+            {tab === "worksheet" && (style === "cut_sort" || style === "shadow") && (
               <div className="space-y-3 rounded-xl border border-[#e6cf67] bg-[#fffef5] p-4">
                 <fieldset>
-                  <legend className="text-sm font-bold text-[#2b4406]">Картинка за изрязване по големина</legend>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <legend className="text-sm font-bold text-[#2b4406]">
+                      {style === "cut_sort"
+                        ? `Картинка за изрязване по големина (избор от всички ${ILLUSTRATIONS.length} фигури)`
+                        : `Задължителна картинка сред сенките (избор от всички ${ILLUSTRATIONS.length} фигури)`}
+                    </legend>
+                    <div className="relative w-full sm:w-52">
+                      <label htmlFor="ws-size-picker-search" className="sr-only">
+                        Търси фигура за работния лист
+                      </label>
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
+                      <input
+                        id="ws-size-picker-search"
+                        type="search"
+                        value={sizePickerSearch}
+                        onChange={(e) => setSizePickerSearch(e.target.value)}
+                        placeholder="Търси фигура (напр. трактор)…"
+                        className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-[#4d7a0a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d7a0a]/20"
+                      />
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      aria-pressed={sizePickerCategory === "all"}
+                      onClick={() => setSizePickerCategory("all")}
+                      className={smallChip(sizePickerCategory === "all")}
+                    >
+                      Всички ({ILLUSTRATIONS.length})
+                    </button>
+                    {ILLUSTRATION_CATEGORY_ORDER.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        aria-pressed={sizePickerCategory === cat}
+                        onClick={() => setSizePickerCategory(cat)}
+                        className={smallChip(sizePickerCategory === cat)}
+                      >
+                        {ILLUSTRATION_CATEGORY_LABELS[cat]} ({categoryCounts[cat]})
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-[#f2dd77]/70 bg-white/80 p-2">
                     <button
                       type="button"
                       aria-pressed={sizeItem === ""}
@@ -785,7 +980,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                     >
                       По темата / AI по описание
                     </button>
-                    {ILLUSTRATIONS.slice(0, 18).map((ill) => (
+                    {filteredSizeItems.map((ill) => (
                       <button
                         key={ill.id}
                         type="button"
@@ -801,19 +996,21 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                     ))}
                   </div>
                 </fieldset>
-                <fieldset className="border-t border-[#f2dd77] pt-3">
-                  <legend className="text-xs font-bold text-slate-700">Горна задача „Геометрични фигури“ (по избор)</legend>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <button type="button" aria-pressed={shapeScene === ""} onClick={() => setShapeScene("")} className={smallChip(shapeScene === "")}>
-                      Автоматично
-                    </button>
-                    {SHAPE_FIND_IDS.map((id) => (
-                      <button key={id} type="button" aria-pressed={shapeScene === id} onClick={() => setShapeScene(id)} className={smallChip(shapeScene === id)}>
-                        {SHAPE_FIND_SCENES[id].title}
+                {style === "cut_sort" && (
+                  <fieldset className="border-t border-[#f2dd77] pt-3">
+                    <legend className="text-xs font-bold text-slate-700">Горна задача „Геометрични фигури“ (по избор)</legend>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <button type="button" aria-pressed={shapeScene === ""} onClick={() => setShapeScene("")} className={smallChip(shapeScene === "")}>
+                        Автоматично
                       </button>
-                    ))}
-                  </div>
-                </fieldset>
+                      {SHAPE_FIND_IDS.map((id) => (
+                        <button key={id} type="button" aria-pressed={shapeScene === id} onClick={() => setShapeScene(id)} className={smallChip(shapeScene === id)}>
+                          {SHAPE_FIND_SCENES[id].title}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
               </div>
             )}
 
@@ -822,10 +1019,11 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
               <div className="rounded-xl border border-[#cfe69e] bg-[#f4f9e8]/70 p-4">
                 <label htmlFor="ws-custom-subject" className="mb-1 flex items-center gap-1.5 text-sm font-bold text-[#2b4406]">
                   <Wand2 className="h-4 w-4 text-[#4d7a0a]" aria-hidden />
-                  Или напиши своя точна форма за AI рисуване <span className="font-normal text-slate-600">(по желание)</span>
+                  Или напиши точна фигура / форма <span className="font-normal text-slate-600">(132 вградени + AI рисуване)</span>
                 </label>
                 <p id="ws-custom-subject-hint" className="mb-2 text-xs text-slate-600">
-                  Например: „динозавър“, „жираф“, „замък“, „трактор“, „пожарна кола“, „слон“ — AI ще я нарисува точно в избрания формат.
+                  Например: „трактор“, „динозавър“, „пожарна кола“, „замък“, „морско конче“, „жираф“ или произволна нова форма —
+                  вградените се рисуват мигновено и 100% точно, а останалите — с AI.
                 </p>
                 <div className="flex items-center gap-2">
                   <input
@@ -843,12 +1041,30 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                       }
                     }}
                     maxLength={100}
-                    placeholder="напр. Динозавър, Замък, Трактор, Жираф…"
+                    placeholder="напр. Динозавър, Замък, Трактор, Пожарна кола, Еднорог…"
                     className={`${INPUT} min-w-0 flex-1`}
                   />
                   <VoiceMic onTranscript={setCustomWorksheetSubject} />
                 </div>
               </div>
+            )}
+
+            {tab === "worksheet" && worksheetLiveMatch && (
+              <p
+                role="status"
+                className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                  worksheetLiveMatch.kind === "builtin"
+                    ? "border-[#cfe69e] bg-[#f4f9e8] text-[#2b4406]"
+                    : "border-sky-200 bg-sky-50 text-sky-900"
+                }`}
+              >
+                {worksheetLiveMatch.kind === "builtin" ? (
+                  <Check className="h-4 w-4 shrink-0 text-[#4d7a0a]" aria-hidden />
+                ) : (
+                  <Sparkles className="h-4 w-4 shrink-0 text-sky-600" aria-hidden />
+                )}
+                <span>{worksheetLiveMatch.label}</span>
+              </p>
             )}
 
             {tab === "worksheet" && style === "custom" && (
@@ -1008,22 +1224,23 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
           </div>
         )}
 
-        {/* ─────────── ТАБ 2: Картинки за оцветяване (AI по описание + 32 вградени) ─────────── */}
+        {/* ─────────── ТАБ 2: Картинки за оцветяване (132 вградени + AI по описание) ─────────── */}
         {tab === "coloring" && (
           <div className="no-print space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-            {/* Блок за AI рисуване по точно описание и параметри */}
+            {/* Блок за точно намиране от 132-те фигури или AI рисуване по описание */}
             <div className="space-y-3 rounded-2xl border-2 border-[#cfe69e] bg-[#f4f9e8]/75 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-base font-bold text-[#2b4406]">
                   <Wand2 className="h-5 w-5 text-[#4d7a0a]" aria-hidden />
-                  Нарисувай картинка за оцветяване по твое описание (AI)
+                  Създай картинка за оцветяване по точно описание ({ILLUSTRATIONS.length} готови + AI)
                 </h2>
                 <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-[#4d7a0a] ring-1 ring-[#cfe69e]">
                   Съобразено с {AGES.find((a) => a.id === ageGroup)?.label}
                 </span>
               </div>
               <p id="ai-coloring-hint" className="text-xs text-slate-600">
-                Напиши точно каква форма или герой искаш (напр. „весел динозавър“, „голям трактор“, „замък с триъгълни кули“, „жираф с палма“).
+                Напиши точно каква фигура искаш (напр. „трактор“, „пожарна кола“, „динозавър“, „морско конче“, „замък“ или „еднорог с дъга“).
+                За всички {ILLUSTRATIONS.length} фигури в каталога веднага се зарежда 100% точната векторна рисунка, а за нови композиции — рисува AI.
               </p>
 
               <div className="grid gap-3 md:grid-cols-2">
@@ -1037,10 +1254,13 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                       type="text"
                       aria-describedby="ai-coloring-hint"
                       value={aiColoringPrompt}
-                      onChange={(e) => setAiColoringPrompt(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && void generateAiColoring()}
+                      onChange={(e) => {
+                        setAiColoringPrompt(e.target.value);
+                        setAiColoringInfo(null);
+                      }}
+                      onKeyDown={(e) => e.key === "Enter" && void generateAiColoring(false)}
                       maxLength={100}
-                      placeholder="напр. Весел динозавър, Пожарна кола, Еднорог…"
+                      placeholder="напр. Трактор, Динозавър, Пожарна кола, Замък, Еднорог…"
                       className={`${INPUT} py-2.5`}
                     />
                     <VoiceMic onTranscript={setAiColoringPrompt} />
@@ -1048,14 +1268,14 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                 </div>
                 <div>
                   <label htmlFor="ai-coloring-details" className="mb-1 block text-xs font-bold text-slate-800">
-                    Детайли / форма <span className="font-normal text-slate-500">(по желание)</span>
+                    Допълнителни детайли / сцена <span className="font-normal text-slate-500">(за AI рисуване)</span>
                   </label>
                   <input
                     id="ai-coloring-details"
                     type="text"
                     value={aiColoringDetails}
                     onChange={(e) => setAiColoringDetails(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && void generateAiColoring()}
+                    onKeyDown={(e) => e.key === "Enter" && void generateAiColoring(false)}
                     maxLength={200}
                     placeholder="напр. със слънце, триъгълен покрив, кръгли прозорци…"
                     className={`${INPUT} py-2.5`}
@@ -1063,27 +1283,75 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                 </div>
               </div>
 
+              {exactColoringMatch && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#4d7a0a]/40 bg-white px-3.5 py-2.5">
+                  <div className="flex items-center gap-3">
+                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-50 p-1">
+                      <IllustrationSvg id={exactColoringMatch.id} mode="outline" className="h-10 w-10" decorative />
+                    </div>
+                    <div className="text-xs">
+                      <p className="font-bold text-[#2b4406]">
+                        Намерена готова прецизна фигура: „{exactColoringMatch.label}“
+                      </p>
+                      <p className="text-slate-600">
+                        100% точен контур за оцветяване — мигновено, без изкривяване.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyExactBuiltinColoring(exactColoringMatch.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#4d7a0a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#3d6108]"
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden /> Добави веднага
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void generateAiColoring(true)}
+                      disabled={aiColoringBusy}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#cfe69e] bg-[#f4f9e8] px-3 py-2 text-xs font-semibold text-[#2b4406] hover:bg-[#e8f4d0] disabled:opacity-55"
+                    >
+                      <Wand2 className="h-3.5 w-3.5" aria-hidden /> Прерисувай с AI
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void generateAiColoring()}
+                  onClick={() => void generateAiColoring(false)}
                   disabled={aiColoringBusy || aiColoringPrompt.trim().length < 2}
                   className="inline-flex items-center gap-2 rounded-xl bg-[#4d7a0a] px-5 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-[#3d6108] disabled:opacity-55"
                 >
                   {aiColoringBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Wand2 className="h-4 w-4" aria-hidden />}
-                  {aiColoringBusy ? "Рисувам формата…" : "Нарисувай с AI"}
+                  {aiColoringBusy
+                    ? "Рисувам формата…"
+                    : exactColoringMatch && !aiColoringDetails.trim() && !hasExtraDrawingModifiers(aiColoringPrompt, exactColoringMatch)
+                      ? `Покажи „${exactColoringMatch.label}“`
+                      : "Нарисувай с AI"}
                 </button>
-                {["Динозавър", "Трактор", "Пожарна кола", "Жираф", "Замък", "Слон"].map((ex) => (
+                {["Трактор", "Динозавър", "Пожарна кола", "Жираф", "Замък", "Морско конче", "Слонче", "Хеликоптер"].map((ex) => (
                   <button
                     key={ex}
                     type="button"
-                    onClick={() => setAiColoringPrompt(ex)}
+                    onClick={() => {
+                      setAiColoringPrompt(ex);
+                      setAiColoringInfo(null);
+                    }}
                     className="rounded-lg border border-[#cfe69e] bg-white px-2.5 py-1 text-xs font-medium text-[#2b4406] hover:bg-[#fff6c7]"
                   >
                     {ex}
                   </button>
                 ))}
               </div>
+
+              {aiColoringInfo && (
+                <p role="status" className="rounded-xl border border-[#cfe69e] bg-white px-3 py-2 text-xs font-semibold text-[#2b4406]">
+                  {aiColoringInfo}
+                </p>
+              )}
 
               {aiColoringError && (
                 <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
@@ -1164,7 +1432,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
               </button>
             </div>
 
-            {/* Готова галерия от 32 векторни илюстрации */}
+            {/* Готова галерия от 132 векторни илюстрации */}
             <div className="space-y-3 border-t border-slate-100 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap gap-1.5">
@@ -1184,7 +1452,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                       onClick={() => setColoringCategory(cat)}
                       className={smallChip(coloringCategory === cat)}
                     >
-                      {ILLUSTRATION_CATEGORY_LABELS[cat]}
+                      {ILLUSTRATION_CATEGORY_LABELS[cat]} ({categoryCounts[cat]})
                     </button>
                   ))}
                 </div>
@@ -1198,13 +1466,13 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                     type="search"
                     value={coloringSearch}
                     onChange={(e) => setColoringSearch(e.target.value)}
-                    placeholder="Търси сред готовите…"
+                    placeholder={`Търси сред ${ILLUSTRATIONS.length} готови…`}
                     className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-[#4d7a0a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d7a0a]/20"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+              <div className="grid max-h-[420px] grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
                 {filteredColoring.map((ill) => {
                   const builtinSlots = Math.max(0, coloringLayout - customColorings.length);
                   const active = coloringIds.slice(0, builtinSlots).includes(ill.id);
@@ -1283,34 +1551,77 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
               </div>
             ) : (
               <div className="space-y-4">
-                {/* AI добавяне на цветна карта по описание */}
+                {/* Точно намиране от 132-те цветни карти или AI рисуване по описание */}
                 <div className="space-y-2.5 rounded-xl border border-[#cfe69e] bg-[#f4f9e8]/75 p-4">
                   <label htmlFor="ai-visual-subject" className="flex items-center gap-1.5 text-sm font-bold text-[#2b4406]">
                     <Wand2 className="h-4 w-4 text-[#4d7a0a]" aria-hidden />
-                    Добави своя цветна карта по описание (AI)
+                    Добави цветна карта по точно име или описание ({ILLUSTRATIONS.length} готови + AI)
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       id="ai-visual-subject"
                       type="text"
                       value={aiVisualPrompt}
-                      onChange={(e) => setAiVisualPrompt(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && void generateAiVisualCard()}
+                      onChange={(e) => {
+                        setAiVisualPrompt(e.target.value);
+                        setAiVisualInfo(null);
+                      }}
+                      onKeyDown={(e) => e.key === "Enter" && void generateAiVisualCard(false)}
                       maxLength={100}
-                      placeholder="напр. Жираф, Трактор, Пожарна, Динозавър, Самолет…"
+                      placeholder="напр. Жираф, Трактор, Пожарна кола, Динозавър, Самолет, Кокиче…"
                       className={`${INPUT} min-w-[200px] flex-1 py-2`}
                     />
                     <VoiceMic onTranscript={setAiVisualPrompt} />
                     <button
                       type="button"
-                      onClick={() => void generateAiVisualCard()}
+                      onClick={() => void generateAiVisualCard(false)}
                       disabled={aiVisualBusy || aiVisualPrompt.trim().length < 2}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[#4d7a0a] px-4 py-2 text-sm font-bold text-white hover:bg-[#3d6108] disabled:opacity-55"
                     >
                       {aiVisualBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Wand2 className="h-4 w-4" aria-hidden />}
-                      {aiVisualBusy ? "Рисувам…" : "Добави карта"}
+                      {aiVisualBusy
+                        ? "Рисувам…"
+                        : exactVisualMatch && !hasExtraDrawingModifiers(aiVisualPrompt, exactVisualMatch)
+                          ? `Добави „${exactVisualMatch.label}“`
+                          : "Нарисувай карта"}
                     </button>
                   </div>
+                  {exactVisualMatch && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#4d7a0a]/40 bg-white px-3 py-2">
+                      <div className="flex items-center gap-2.5 text-xs">
+                        <IllustrationSvg id={exactVisualMatch.id} mode="color" className="h-10 w-10 shrink-0" decorative />
+                        <div>
+                          <p className="font-bold text-[#2b4406]">Готова прецизна карта: „{exactVisualMatch.label}“</p>
+                          <p className="text-slate-600">100% точно цветно изображение (и точна сянка при „Карти + Сенки“).</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            applyExactBuiltinVisual(exactVisualMatch.id);
+                            setAiVisualPrompt("");
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#4d7a0a] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#3d6108]"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden /> Добави веднага
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void generateAiVisualCard(true)}
+                          disabled={aiVisualBusy}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#cfe69e] bg-[#f4f9e8] px-2.5 py-1.5 text-xs font-semibold text-[#2b4406] hover:bg-[#e8f4d0] disabled:opacity-55"
+                        >
+                          <Wand2 className="h-3.5 w-3.5" aria-hidden /> Вариант с AI
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {aiVisualInfo && (
+                    <p role="status" className="text-xs font-semibold text-[#2b4406]">
+                      {aiVisualInfo}
+                    </p>
+                  )}
                   {aiVisualError && (
                     <p role="alert" className="text-xs font-semibold text-rose-700">
                       {aiVisualError}
@@ -1365,15 +1676,31 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                   </button>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-                  <button type="button" aria-pressed={visualCategory === "all"} onClick={() => setVisualCategory("all")} className={smallChip(visualCategory === "all")}>
-                    Всички
-                  </button>
-                  {ILLUSTRATION_CATEGORY_ORDER.map((cat) => (
-                    <button key={cat} type="button" aria-pressed={visualCategory === cat} onClick={() => setVisualCategory(cat)} className={smallChip(visualCategory === cat)}>
-                      {ILLUSTRATION_CATEGORY_LABELS[cat]}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" aria-pressed={visualCategory === "all"} onClick={() => setVisualCategory("all")} className={smallChip(visualCategory === "all")}>
+                      Всички ({ILLUSTRATIONS.length})
                     </button>
-                  ))}
+                    {ILLUSTRATION_CATEGORY_ORDER.map((cat) => (
+                      <button key={cat} type="button" aria-pressed={visualCategory === cat} onClick={() => setVisualCategory(cat)} className={smallChip(visualCategory === cat)}>
+                        {ILLUSTRATION_CATEGORY_LABELS[cat]} ({categoryCounts[cat]})
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative w-full sm:w-56">
+                    <label htmlFor="visual-search" className="sr-only">
+                      Търси готова цветна карта
+                    </label>
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+                    <input
+                      id="visual-search"
+                      type="search"
+                      value={visualSearch}
+                      onChange={(e) => setVisualSearch(e.target.value)}
+                      placeholder={`Търси сред ${ILLUSTRATIONS.length} готови…`}
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-[#4d7a0a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d7a0a]/20"
+                    />
+                  </div>
                 </div>
 
                 <p className="text-xs text-slate-600">
@@ -1382,7 +1709,7 @@ export function PrintablesModule({ teacher }: { teacher: SessionTeacher | null }
                   {visualSubMode === "shadows" && " (всяка се печата в цвят + като черна сянка)"}
                 </p>
 
-                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+                <div className="grid max-h-[420px] grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
                   {filteredVisuals.map((ill) => {
                     const builtinSlots = Math.max(0, visualNeedCount - customVisualCards.length);
                     const active = visualIds.slice(0, builtinSlots).includes(ill.id);

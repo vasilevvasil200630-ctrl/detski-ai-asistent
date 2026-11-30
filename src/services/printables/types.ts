@@ -37,7 +37,15 @@ export type HalfShapeId =
   | 'boat'
   | 'cat'
   | 'crown'
-  | 'umbrella';
+  | 'umbrella'
+  | 'snowman'
+  | 'sun'
+  | 'pinecone'
+  | 'carrot'
+  | 'pear'
+  | 'castle'
+  | 'balloon'
+  | 'tshirt';
 
 /** Рисунките за „Свържи точките“ (виж drawings.ts). */
 export type ConnectDotsShapeId =
@@ -52,7 +60,15 @@ export type ConnectDotsShapeId =
   | 'butterfly'
   | 'mushroom'
   | 'tulip'
-  | 'car';
+  | 'car'
+  | 'cat'
+  | 'bunny'
+  | 'dinosaur'
+  | 'train'
+  | 'airplane'
+  | 'sun'
+  | 'castle'
+  | 'snowman';
 
 /** Сцените за „Оцвети по код“ (виж drawings.ts). */
 export type ColorCodeSceneId =
@@ -63,7 +79,9 @@ export type ColorCodeSceneId =
   | 'apple_tree'
   | 'snowman_winter'
   | 'train_track'
-  | 'mushroom_forest';
+  | 'mushroom_forest'
+  | 'castle_kingdom'
+  | 'tractor_farm';
 
 /** Сцените за „Намери и оцвети фигурите“ (виж drawings.ts). */
 export type ShapeFindSceneId = 'robot' | 'train' | 'house' | 'rocket' | 'boat' | 'garden';

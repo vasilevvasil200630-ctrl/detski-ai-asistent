@@ -19,7 +19,7 @@ import {
   matchConnectDotsShape,
   matchHalfShape,
 } from "@/services/printables/drawings";
-import { ILLUSTRATION_IDS, illustrationsForTopic } from "@/services/printables/illustrations";
+import { ILLUSTRATION_IDS, findExactIllustration, type IllustrationMeta } from "@/services/printables/illustrations";
 import { buildDemoPrintable, buildPrintablePrompt, normalizePrintable, type PrintableRequest, type Worksheet } from "@/services/printables";
 import { themeFor } from "@/services/printables/themes";
 
@@ -84,7 +84,15 @@ const Params = z.discriminatedUnion("type", [
   }),
 ]);
 
-/** Проверява дали зададената дума/описание има точно съвпадение вградено в каталога. */
+const hasExtraDrawingModifiers = (subject: string, exact?: IllustrationMeta | null) => {
+  const norm = subject.trim().toLowerCase().replace(/ѝ/g, "и");
+  if (exact && (norm === exact.label.toLowerCase() || exact.aliases.some((a) => a.toLowerCase() === norm))) {
+    return false;
+  }
+  return /\s(?:с|със|в|във|на|до|под|над|от|зад|между)\s|,/.test(norm) || norm.split(/\s+/).length >= 4;
+};
+
+/** Проверява дали зададената дума/описание има точно съвпадение вградено в каталога (132 фигури / 24 половини / 20 точки / 10 сцени). */
 function needsCustomAiDrawing(req: Extract<PrintableRequest, { type: "worksheet" }>): { subject: string; kind: "half" | "connect_dots" | "color_code" | "size_order" } | null {
   const customSubject = req.params?.customSubject?.trim() || "";
   const topic = req.topic.trim();
@@ -92,27 +100,26 @@ function needsCustomAiDrawing(req: Extract<PrintableRequest, { type: "worksheet"
   if (!subject) return null;
 
   const theme = themeFor(subject);
+  const exactIll = findExactIllustration(subject);
+  const extraModifiers = hasExtraDrawingModifiers(subject, exactIll);
 
   if (req.style === "half" && !req.params?.halfShape) {
-    if (customSubject || !matchHalfShape(subject, theme.focus)) {
+    if (!matchHalfShape(subject, theme.focus) || extraModifiers) {
       return { subject, kind: "half" };
     }
   }
   if (req.style === "connect_dots" && !req.params?.connectShape) {
-    if (customSubject || !matchConnectDotsShape(subject, theme.focus)) {
+    if (!matchConnectDotsShape(subject, theme.focus) || extraModifiers) {
       return { subject, kind: "connect_dots" };
     }
   }
   if (req.style === "color_code" && !req.params?.colorScene) {
-    if (customSubject || !matchColorCodeScene(subject)) {
+    if (!matchColorCodeScene(subject) || extraModifiers) {
       return { subject, kind: "color_code" };
     }
   }
   if (req.style === "cut_sort" && !req.params?.sizeItem) {
-    const top = illustrationsForTopic(subject, undefined, 1)[0];
-    const norm = subject.toLowerCase().replace(/ѝ/g, "и");
-    const hasExact = top && (norm.includes(top.label.toLowerCase()) || top.keywords.some((k) => norm.includes(k)));
-    if (customSubject || !hasExact) {
+    if (!exactIll || extraModifiers) {
       return { subject, kind: "size_order" };
     }
   }

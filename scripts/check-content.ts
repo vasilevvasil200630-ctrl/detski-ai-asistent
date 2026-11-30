@@ -18,8 +18,20 @@ import { buildDirectionGames, coresWithGames } from '../src/services/directionGa
 import { buildDemoLessonPlan } from '../src/services/aiEngine';
 import { buildDemoWorksheet, buildStyledWorksheet, buildWorksheetFromKinds, ANSWER_MAX, COUNT_MAX } from '../src/services/printables/worksheets';
 import { normalizePrintable, buildDemoPrintable, taskOnTopic, savedDrawnTask, printableToText, isPrintable } from '../src/services/printables';
-import { ILLUSTRATIONS, POSTERS, illustrationsForTopic, isIllustrationId } from '../src/services/printables/illustrations';
-import { CONNECT_DOTS_SHAPES, SHAPE_FIND_SCENES } from '../src/services/printables/drawings';
+import { ILLUSTRATIONS, POSTERS, findExactIllustration, illustrationsForTopic, isIllustrationId } from '../src/services/printables/illustrations';
+import {
+  COLOR_CODE_IDS,
+  COLOR_CODE_SCENES,
+  CONNECT_DOTS_IDS,
+  CONNECT_DOTS_SHAPES,
+  HALF_SHAPES,
+  HALF_SHAPE_IDS,
+  SHAPE_FIND_SCENES,
+  matchColorCodeScene,
+  matchConnectDotsShape,
+  matchHalfShape,
+  matchShapeFindScene,
+} from '../src/services/printables/drawings';
 import { sanitizeCustomColorCode, sanitizeCustomConnectDots, sanitizeCustomDrawing, sanitizeCustomHalf } from '../src/services/printables/customSvg';
 import { CLASSROOM_ACTIVITIES, WHEEL_CHALLENGES, classroomActivityToText } from '../src/services/classroomWork';
 import type { Pic, WorksheetTask } from '../src/services/printables/types';
@@ -320,12 +332,62 @@ for (const id of ['treti-mart', '24-mai', 'levski', 'botev', 'nezavisimost', 'bu
     ok(`custom/${a}: builds 4 chosen tasks`, custom.type === 'worksheet' && custom.tasks.length === 4);
   }
 
-  ok('illustrations: >= 30 unique vector drawings', ILLUSTRATIONS.length >= 30 && new Set(ILLUSTRATIONS.map((i) => i.id)).size === ILLUSTRATIONS.length);
+  ok('illustrations: 132 unique vector drawings (32 base + 100 new)', ILLUSTRATIONS.length === 132 && new Set(ILLUSTRATIONS.map((i) => i.id)).size === ILLUSTRATIONS.length);
   ok('posters: 6 classroom posters', POSTERS.length === 6);
   for (const topic of ['Есен', 'Зима', 'Светофар', 'Пеперуда', 'Космос', 'Баба Марта']) {
     const picked = illustrationsForTopic(topic, undefined, 4);
     ok(`illustrationsForTopic(${topic}): returns 4 valid ids`, picked.length === 4 && picked.every((x) => isIllustrationId(x.id)));
   }
+
+  // Изчерпателна проверка на ВСИЧКИ 132 фигури: 100% точно разпознаване и генериране без произволно заместване
+  for (const ill of ILLUSTRATIONS) {
+    const found = findExactIllustration(ill.label);
+    ok(`exact132/${ill.id}: findExactIllustration(„${ill.label}“) === ${ill.id}`, found?.id === ill.id, found?.id ?? 'null');
+    const wsCut = buildStyledWorksheet('2', 'world', ill.label, 'cut_sort');
+    const st = wsCut.tasks.find((t) => t.kind === 'size_order');
+    ok(`exact132/${ill.id}: cut_sort uses exact item`, st?.kind === 'size_order' && st.item === ill.id, st?.kind === 'size_order' ? st.item : 'none');
+    const wsShad = buildStyledWorksheet('2', 'world', ill.label, 'shadow');
+    const sh = wsShad.tasks[0];
+    ok(`exact132/${ill.id}: shadow includes exact item`, sh?.kind === 'shadow' && sh.left.includes(ill.id), sh?.kind === 'shadow' ? sh.left.join(',') : 'none');
+  }
+
+  // Защита срещу грешно поднизово съвпадение („рак“ в „трактор“/„ракета“, „кола“ в „пожарна кола“/„шоколад“, „мор“ в „морков“)
+  const TRICKY_EXACT: [string, string | null][] = [
+    ['трактор', 'tractor'],
+    ['ракета', 'rocket'],
+    ['пожарна кола', 'firetruck'],
+    ['полицейска кола', 'police_car'],
+    ['морско конче', 'seahorse'],
+    ['четка за зъби', 'toothbrush'],
+    ['балон с горещ въздух', 'hot_air_balloon'],
+    ['динозавър', 'dinosaur'],
+    ['кокиче', 'snowdrop'],
+    ['шоколад', null],
+  ];
+  for (const [q, expected] of TRICKY_EXACT) {
+    const got = findExactIllustration(q)?.id ?? null;
+    ok(`tricky-exact(„${q}“): ${expected ?? 'null'}`, got === expected, String(got));
+  }
+  ok('shape_find(„Морков“) does not falsely match boat', matchShapeFindScene('Морков') === undefined);
+
+  // Проверка на 24-те симетрични фигури, 20-те „Свържи точките“ и 10-те „Оцвети по код“
+  ok('half shapes: 24 symmetric shapes', HALF_SHAPE_IDS.length === 24);
+  for (const id of HALF_SHAPE_IDS) {
+    const def = HALF_SHAPES[id];
+    const axis = def.w / 2;
+    ok(`half/${id}: starts and ends on axis x=${axis}`, def.outline[0]![0] === axis && def.outline[def.outline.length - 1]![0] === axis);
+    ok(`half/${id}: matchHalfShape(„${def.name}“) === ${id}`, matchHalfShape(def.name) === id, String(matchHalfShape(def.name)));
+  }
+  ok('connect_dots shapes: 20 shapes', CONNECT_DOTS_IDS.length === 20);
+  for (const id of CONNECT_DOTS_IDS) {
+    const def = CONNECT_DOTS_SHAPES[id];
+    ok(`connect_dots/${id}: 5..10 points (Naredba 5)`, def.points.length >= 5 && def.points.length <= 10, String(def.points.length));
+    ok(`connect_dots/${id}: matchConnectDotsShape(„${def.name}“) === ${id}`, matchConnectDotsShape(def.name) === id, String(matchConnectDotsShape(def.name)));
+  }
+  ok('color_code scenes: 10 scenes', COLOR_CODE_IDS.length === 10 && Object.keys(COLOR_CODE_SCENES).length === 10);
+  ok('color_code(„Замък“) === castle_kingdom', matchColorCodeScene('Замък') === 'castle_kingdom');
+  ok('color_code(„Трактор“) === tractor_farm', matchColorCodeScene('Трактор') === 'tractor_farm');
+
   ok('isPrintable recognizes coloring/cards/poster', isPrintable({ type: 'coloring' }) && isPrintable({ type: 'cards' }) && isPrintable({ type: 'poster' }));
 
   ok('classroom work: >= 30 activities & >= 10 wheel challenges', CLASSROOM_ACTIVITIES.length >= 30 && WHEEL_CHALLENGES.length >= 10);

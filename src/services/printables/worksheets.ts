@@ -263,11 +263,12 @@ export function buildDemoWorksheet(age: AgeGroup, direction: LessonDirection, to
 
 /** Задача от избран вид — с картинките на темата и изрично зададените параметри на учителя. */
 export function kindTask(kind: SheetKind, age: AgeGroup, direction: LessonDirection, topic: string, params?: WorksheetParams): WorksheetTask | null {
-  const theme = themeFor(topic);
+  const subject = params?.customSubject?.trim() || topic;
+  const theme = themeFor(subject);
   const pics = theme.pics;
   const f = theme.focus;
   const older = age === '3' || age === '4';
-  const t = topic.trim() || 'темата';
+  const t = subject.trim() || 'темата';
   switch (kind) {
     case 'count':
       return countTask(pics, age, f);
@@ -278,7 +279,7 @@ export function kindTask(kind: SheetKind, age: AgeGroup, direction: LessonDirect
       return pairs ? topicMatch(theme, pairs, 'Свържи с линия двете картинки, които си подхождат.', older ? 4 : 3, age) : countMatchTask(withFocus(pics, pics.length, f), age);
     }
     case 'shadow':
-      return shadowTask(topic, theme.id, age, params?.sizeItem);
+      return shadowTask(subject, theme.id, age, params?.sizeItem);
     case 'odd':
       return oddTask(pics, theme.id, older ? 3 : 2, f);
     case 'sequence': {
@@ -297,15 +298,15 @@ export function kindTask(kind: SheetKind, age: AgeGroup, direction: LessonDirect
     case 'differences':
       return differencesTask(pics, otherThemePics(theme.id), age, f);
     case 'half':
-      return halfTask(theme.id, age, undefined, f, params?.halfShape, topic);
+      return halfTask(theme.id, age, undefined, f, params?.halfShape, subject);
     case 'connect_dots':
-      return connectDotsTask(theme.id, age, undefined, f, params?.connectShape, topic);
+      return connectDotsTask(theme.id, age, undefined, f, params?.connectShape, subject);
     case 'color_code':
-      return colorCodeTask(theme.id, age, undefined, params?.colorScene, topic);
+      return colorCodeTask(theme.id, age, undefined, params?.colorScene, subject);
     case 'size_order':
-      return sizeOrderTask(topic, theme.id, age, params?.sizeItem);
+      return sizeOrderTask(subject, theme.id, age, params?.sizeItem);
     case 'shape_find':
-      return shapeFindTask(age, undefined, params?.shapeScene, topic);
+      return shapeFindTask(age, undefined, params?.shapeScene, subject);
   }
 }
 
@@ -353,7 +354,8 @@ export function buildStyledWorksheet(
   style: BuiltinWorksheetStyle,
   params?: WorksheetParams,
 ): Worksheet {
-  const theme = themeFor(topic);
+  const subject = params?.customSubject?.trim() || topic;
+  const theme = themeFor(subject);
   const pics = theme.pics;
   const f = theme.focus;
   let tasks: WorksheetTask[];
@@ -367,32 +369,32 @@ export function buildStyledWorksheet(
   } else if (style === 'differences') {
     tasks = [differencesTask(pics, otherThemePics(theme.id), age, f), differencesTask(shuffle(pics), otherThemePics(theme.id), age, f)];
   } else if (style === 'half') {
-    const first = halfTask(theme.id, age, undefined, f, params?.halfShape, topic);
-    // Ако учителят е избрал конкретна форма, показваме я едро като основна задача (плюс втора тематична, ако няма изричен избор)
-    tasks = params?.halfShape
+    const first = halfTask(theme.id, age, undefined, f, params?.halfShape, subject);
+    // Ако учителят е избрал конкретна форма (или е задал конкретен предмет), показваме я едро като основна задача
+    tasks = params?.halfShape || params?.customSubject?.trim()
       ? [first]
       : [first, halfTask(theme.id, age, first.kind === 'half' ? first.shape : undefined, undefined, undefined, '')];
   } else if (style === 'trace') {
     const shapes = TRACE_SET_BY_AGE[age].slice(0, age === '1' ? 3 : 4);
     tasks = shapes.map((sh) => traceTask(pics, age, TRACE_PROMPTS[sh], f, sh));
   } else if (style === 'connect_dots') {
-    const first = connectDotsTask(theme.id, age, undefined, f, params?.connectShape, topic);
-    tasks = params?.connectShape
+    const first = connectDotsTask(theme.id, age, undefined, f, params?.connectShape, subject);
+    tasks = params?.connectShape || params?.customSubject?.trim()
       ? [first]
       : [first, connectDotsTask(theme.id, age, first.kind === 'connect_dots' ? first.shape : undefined)];
   } else if (style === 'color_code') {
-    tasks = [colorCodeTask(theme.id, age, undefined, params?.colorScene, topic)];
+    tasks = [colorCodeTask(theme.id, age, undefined, params?.colorScene, subject)];
   } else if (style === 'shadow') {
-    tasks = [shadowTask(topic, theme.id, age, params?.sizeItem), shadowTask(topic, theme.id, age, params?.sizeItem)];
+    tasks = [shadowTask(subject, theme.id, age, params?.sizeItem), shadowTask(subject, theme.id, age, params?.sizeItem)];
   } else {
     // cut_sort: отгоре фигури/сравняване по темата, отдолу лента за изрязване с ножица по големина
     tasks = [
-      params?.shapeScene ? shapeFindTask(age, undefined, params.shapeScene, topic) : coin() ? compareTask(pics, age, f) : shapeFindTask(age, undefined, undefined, topic),
-      sizeOrderTask(topic, theme.id, age, params?.sizeItem),
+      params?.shapeScene ? shapeFindTask(age, undefined, params.shapeScene, subject) : coin() ? compareTask(pics, age, f) : shapeFindTask(age, undefined, undefined, subject),
+      sizeOrderTask(subject, theme.id, age, params?.sizeItem),
     ];
   }
 
-  const t = topic.trim() || params?.customSubject?.trim() || '';
+  const t = params?.customSubject?.trim() || topic.trim() || '';
   const label = STYLE_TITLE[style];
   const ws = finishWorksheet(age, direction, topic, tasks);
   return { ...ws, title: t ? `${label}: ${t}` : label };

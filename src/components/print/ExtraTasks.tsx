@@ -416,6 +416,68 @@ function ColorCodeArt({ scene, dots }: { scene: ColorCodeSceneId; dots: boolean 
           <CodeBadge x={164} y={52} code={2} dots={dots} />
         </>
       );
+
+    case "castle_kingdom":
+      return (
+        <>
+          {/* Небе (3) */}
+          <rect x="6" y="6" width="248" height="122" rx="8" {...S} />
+          <CodeBadge x={26} y={26} code={3} dots={dots} />
+          {/* Слънце (2) */}
+          <circle cx="222" cy="30" r="18" {...S} />
+          <CodeBadge x={222} y={30} code={2} dots={dots} />
+          {/* Поляна (4) */}
+          <path d="M6 128 Q130 118 254 128 L254 164 L6 164 Z" {...S} />
+          <CodeBadge x={40} y={146} code={4} dots={dots} />
+          {/* Странични кули (2) и покриви (1) */}
+          <rect x="54" y="64" width="38" height="72" {...S} />
+          <CodeBadge x={73} y={102} code={2} dots={dots} />
+          <polygon points="48,64 73,28 98,64" {...S} />
+          <CodeBadge x={73} y={50} code={1} dots={dots} />
+          <rect x="168" y="64" width="38" height="72" {...S} />
+          <CodeBadge x={187} y={102} code={2} dots={dots} />
+          <polygon points="162,64 187,28 212,64" {...S} />
+          <CodeBadge x={187} y={50} code={1} dots={dots} />
+          {/* Централна стена (2) и покрив (1) */}
+          <rect x="92" y="52" width="76" height="84" {...S} />
+          <CodeBadge x={130} y={76} code={2} dots={dots} />
+          <polygon points="86,52 130,16 174,52" {...S} />
+          <CodeBadge x={130} y={38} code={1} dots={dots} />
+          {/* Аркова порта (1) */}
+          <path d="M112 136 L112 102 C112 90 148 90 148 102 L148 136 Z" {...S} />
+          <CodeBadge x={130} y={118} code={1} dots={dots} />
+        </>
+      );
+
+    case "tractor_farm":
+      return (
+        <>
+          {/* Небе (4) */}
+          <rect x="6" y="6" width="248" height="122" rx="8" {...S} />
+          <CodeBadge x={26} y={26} code={4} dots={dots} />
+          {/* Слънце (2) */}
+          <circle cx="222" cy="30" r="18" {...S} />
+          <CodeBadge x={222} y={30} code={2} dots={dots} />
+          {/* Поле (1) */}
+          <path d="M6 126 Q130 118 254 126 L254 164 L6 164 Z" {...S} />
+          <CodeBadge x={40} y={146} code={1} dots={dots} />
+          {/* Кабина (3) и прозорец (4) */}
+          <rect x="64" y="34" width="66" height="54" rx="4" {...S} />
+          <rect x="74" y="42" width="46" height="32" rx="3" {...S} />
+          <CodeBadge x={97} y={58} code={4} dots={dots} />
+          {/* Корпус на трактора (3) */}
+          <path d="M64 82 L196 82 C204 82 208 88 208 98 L208 118 L64 118 Z" {...S} />
+          <CodeBadge x={154} y={100} code={3} dots={dots} />
+          {/* Комин (3) */}
+          <rect x="174" y="54" width="14" height="28" rx="2" {...S} />
+          <CodeBadge x={181} y={68} code={3} dots={dots} />
+          {/* Колела (2) */}
+          <circle cx="88" cy="118" r="30" {...S} />
+          <CodeBadge x={88} y={118} code={2} dots={dots} />
+          <circle cx="184" cy="126" r="20" {...S} />
+          <CodeBadge x={184} y={126} code={2} dots={dots} />
+        </>
+      );
   }
 }
 

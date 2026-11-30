@@ -1,5 +1,10 @@
 import type { AgeGroup } from '../../types';
-import { ILLUSTRATION_BY_ID, illustrationsForTopic, type IllustrationId } from './illustrations';
+import {
+  findExactIllustration,
+  ILLUSTRATION_BY_ID,
+  illustrationsForTopic,
+  type IllustrationId,
+} from './illustrations';
 import type {
   ColorCodeSceneId,
   ConnectDotsShapeId,
@@ -9,6 +14,17 @@ import type {
   ShapeFindSceneId,
   WorksheetTask,
 } from './types';
+
+const tokenizeTopic = (s: string) =>
+  s
+    .trim()
+    .toLowerCase()
+    .replace(/ѝ/g, 'и')
+    .split(/[^\p{L}0-9]+/u)
+    .filter(Boolean);
+
+const hasStemAtWordStart = (words: string[], stem: string) =>
+  words.some((w) => (stem.length <= 3 ? w === stem || w.startsWith(stem) && w.length <= stem.length + 3 : w.startsWith(stem)));
 
 /**
  * Задачите, които се рисуват и изчисляват точно (без да разчитаме на модела да чертае координати):
@@ -208,7 +224,7 @@ export function describeDifferences(t: Extract<WorksheetTask, { kind: 'differenc
 type Pt = [number, number];
 
 /**
- * 16 симетрични рисунки върху квадратна мрежа. `outline` е лявата половина на контура — от точка
+ * 24 симетрични рисунки върху квадратна мрежа. `outline` е лявата половина на контура — от точка
  * на оста горе до точка на оста долу; `lines` са подробности от лявата страна (огледалото се дорисува).
  */
 export const HALF_SHAPES: Record<HalfShapeId, { name: string; the: string; w: number; h: number; outline: Pt[]; lines: Pt[][]; simple?: boolean }> = {
@@ -228,35 +244,47 @@ export const HALF_SHAPES: Record<HalfShapeId, { name: string; the: string; w: nu
   cat: { name: 'коте', the: 'котето', w: 8, h: 9, outline: [[4, 2], [3, 2], [1, 0], [1, 4], [0, 6], [2, 9], [4, 9]], lines: [[[2, 4], [3, 4], [3, 5], [2, 5], [2, 4]], [[0, 6], [2, 6]]] },
   crown: { name: 'корона', the: 'короната', w: 8, h: 7, outline: [[4, 1], [3, 4], [1, 2], [1, 7], [4, 7]], lines: [[[1, 6], [4, 6]]], simple: true },
   umbrella: { name: 'чадър', the: 'чадъра', w: 8, h: 10, outline: [[4, 1], [1, 2], [0, 5], [2, 4], [4, 5]], lines: [[[4, 5], [4, 10]]], simple: true },
+  snowman: { name: 'снежен човек', the: 'снежния човек', w: 8, h: 11, outline: [[4, 0], [2, 0], [2, 2], [3, 2], [2, 3], [2, 4], [3, 5], [1, 6], [1, 7], [2, 8], [0, 9], [1, 11], [4, 11]], lines: [[[2, 5], [4, 5]], [[1, 6], [0, 5]]], simple: true },
+  sun: { name: 'слънце', the: 'слънцето', w: 8, h: 8, outline: [[4, 0], [3, 2], [1, 1], [2, 3], [0, 4], [2, 5], [1, 7], [3, 6], [4, 8]], lines: [[[4, 2], [2, 3], [2, 5], [4, 6]]], simple: true },
+  pinecone: { name: 'шишарка', the: 'шишарката', w: 8, h: 10, outline: [[4, 1], [2, 2], [1, 4], [1, 7], [2, 9], [4, 10]], lines: [[[4, 1], [4, 0]], [[2, 3], [4, 4]], [[1, 5], [4, 6]], [[1, 7], [4, 8]]] },
+  carrot: { name: 'морков', the: 'моркова', w: 8, h: 11, outline: [[4, 3], [1, 3], [2, 6], [3, 9], [4, 11]], lines: [[[4, 3], [3, 0]], [[4, 3], [1, 1]], [[2, 5], [4, 5]], [[3, 7], [4, 7]]], simple: true },
+  pear: { name: 'круша', the: 'крушата', w: 8, h: 10, outline: [[4, 2], [3, 2], [2, 4], [1, 6], [1, 8], [2, 10], [4, 10]], lines: [[[4, 2], [4, 0]], [[4, 1], [2, 0]]], simple: true },
+  castle: { name: 'замък', the: 'замъка', w: 10, h: 10, outline: [[5, 1], [4, 3], [4, 4], [3, 4], [3, 3], [2, 1], [1, 3], [1, 10], [5, 10]], lines: [[[4, 10], [4, 7], [5, 7]], [[2, 5], [3, 5], [3, 6], [2, 6], [2, 5]]] },
+  balloon: { name: 'балон', the: 'балона', w: 8, h: 11, outline: [[4, 0], [2, 1], [1, 3], [1, 5], [2, 7], [4, 8]], lines: [[[4, 8], [3, 9], [4, 9]], [[4, 9], [4, 11]]], simple: true },
+  tshirt: { name: 'блузка', the: 'блузката', w: 10, h: 9, outline: [[5, 2], [4, 1], [3, 1], [0, 3], [1, 5], [2, 4], [2, 9], [5, 9]], lines: [[[2, 7], [5, 7]]], simple: true },
 };
 
 /** Коя рисунка подхожда на темата (по идентификатора от themes.ts). */
 const SHAPES_BY_THEME: Record<string, HalfShapeId[]> = {
-  autumn: ['apple', 'mushroom', 'owl', 'umbrella'],
-  winter: ['tree', 'house', 'star', 'heart'],
-  spring: ['tulip', 'butterfly', 'heart', 'crown'],
-  summer: ['boat', 'fish', 'butterfly', 'apple'],
-  sea: ['fish', 'boat', 'star'],
-  forest: ['owl', 'mushroom', 'tree'],
+  autumn: ['apple', 'pear', 'mushroom', 'pinecone', 'owl', 'umbrella', 'carrot'],
+  winter: ['snowman', 'tree', 'house', 'star', 'pinecone'],
+  spring: ['tulip', 'butterfly', 'sun', 'heart', 'crown'],
+  summer: ['sun', 'boat', 'fish', 'butterfly', 'tshirt', 'balloon'],
+  sea: ['fish', 'boat', 'sun', 'star'],
+  forest: ['owl', 'mushroom', 'pinecone', 'tree'],
   wild: ['owl', 'butterfly', 'tree', 'cat'],
-  farm: ['house', 'cat', 'apple', 'owl'],
-  food: ['apple', 'mushroom', 'heart'],
+  farm: ['house', 'cat', 'apple', 'pear', 'carrot', 'owl'],
+  food: ['apple', 'pear', 'carrot', 'mushroom'],
   transport: ['car', 'rocket', 'boat', 'house'],
-  space: ['rocket', 'star', 'house'],
+  space: ['rocket', 'star', 'sun'],
   water: ['umbrella', 'fish', 'boat', 'tulip'],
   jobs: ['house', 'car', 'rocket', 'crown'],
-  home: ['house', 'cat', 'heart', 'tree'],
-  music: ['heart', 'star', 'butterfly', 'crown'],
-  holidays: ['crown', 'star', 'heart', 'tree'],
-  emotions: ['heart', 'star', 'butterfly'],
+  home: ['house', 'castle', 'cat', 'heart', 'tshirt'],
+  clothes: ['tshirt', 'crown', 'umbrella'],
+  music: ['heart', 'star', 'butterfly', 'crown', 'balloon'],
+  holidays: ['balloon', 'crown', 'star', 'castle', 'snowman', 'tree'],
+  emotions: ['sun', 'heart', 'star', 'butterfly', 'balloon'],
   school: ['star', 'house', 'rocket', 'apple'],
-  toys: ['rocket', 'car', 'boat', 'star', 'heart'],
+  toys: ['balloon', 'castle', 'rocket', 'car', 'boat', 'star'],
 };
 
 /** Рисунката за главния предмет на темата („Ябълка“ → ябълка, „Сова“ → бухал). */
 const SHAPE_FOR_WORD: Record<string, HalfShapeId> = {
   ябълка: 'apple',
+  круша: 'pear',
+  морков: 'carrot',
   гъба: 'mushroom',
+  шишарка: 'pinecone',
   лале: 'tulip',
   цвете: 'tulip',
   маргаритка: 'tulip',
@@ -264,6 +292,7 @@ const SHAPE_FOR_WORD: Record<string, HalfShapeId> = {
   елха: 'tree',
   дърво: 'tree',
   къща: 'house',
+  замък: 'castle',
   сърце: 'heart',
   ракета: 'rocket',
   кола: 'car',
@@ -277,9 +306,51 @@ const SHAPE_FOR_WORD: Record<string, HalfShapeId> = {
   коте: 'cat',
   корона: 'crown',
   чадър: 'umbrella',
+  снежен: 'snowman',
+  слънце: 'sun',
+  балон: 'balloon',
+  блузка: 'tshirt',
+  тениска: 'tshirt',
+};
+
+const ILLUST_TO_HALF: Partial<Record<IllustrationId, HalfShapeId>> = {
+  house: 'house',
+  pine_tree: 'tree',
+  tree_deciduous: 'tree',
+  butterfly: 'butterfly',
+  apple: 'apple',
+  mushroom: 'mushroom',
+  tulip: 'tulip',
+  rocket: 'rocket',
+  car: 'car',
+  owl: 'owl',
+  fish: 'fish',
+  star: 'star',
+  boat: 'boat',
+  cat: 'cat',
+  crown: 'crown',
+  umbrella: 'umbrella',
+  snowman: 'snowman',
+  sun: 'sun',
+  pinecone: 'pinecone',
+  carrot: 'carrot',
+  pear: 'pear',
+  castle: 'castle',
+  balloon: 'balloon',
+  tshirt: 'tshirt',
 };
 
 const HALF_STEMS: [string, HalfShapeId][] = [
+  ['снеж', 'snowman'],
+  ['слънц', 'sun'],
+  ['шишарк', 'pinecone'],
+  ['морков', 'carrot'],
+  ['круш', 'pear'],
+  ['замък', 'castle'],
+  ['дворец', 'castle'],
+  ['балон', 'balloon'],
+  ['блуз', 'tshirt'],
+  ['тениск', 'tshirt'],
   ['пеперуд', 'butterfly'],
   ['ябълк', 'apple'],
   ['гъб', 'mushroom'],
@@ -306,13 +377,15 @@ const HALF_STEMS: [string, HalfShapeId][] = [
 ];
 
 export function matchHalfShape(topic: string, focus?: Pic): HalfShapeId | undefined {
+  const exactIll = findExactIllustration(topic);
+  if (exactIll && ILLUST_TO_HALF[exactIll.id]) return ILLUST_TO_HALF[exactIll.id];
   if (focus) {
     const direct = SHAPE_FOR_WORD[focus.w.toLowerCase()];
     if (direct) return direct;
   }
-  const t = topic.trim().toLowerCase().replace(/ѝ/g, 'и');
-  if (!t) return undefined;
-  return HALF_STEMS.find(([stem]) => t.includes(stem))?.[1];
+  const words = tokenizeTopic(topic);
+  if (!words.length) return undefined;
+  return HALF_STEMS.find(([stem]) => hasStemAtWordStart(words, stem))?.[1];
 }
 
 export function halfTask(
@@ -470,6 +543,102 @@ export const CONNECT_DOTS_SHAPES: Record<ConnectDotsShapeId, ConnectDotsDef> = {
     extras: ['M26 70 A9 9 0 1 0 44 70 A9 9 0 1 0 26 70', 'M62 70 A9 9 0 1 0 80 70 A9 9 0 1 0 62 70'],
     themes: ['transport', 'toys'],
   },
+  cat: {
+    name: 'коте',
+    the: 'котето',
+    closed: true,
+    points: [[32, 34], [26, 14], [44, 26], [56, 26], [74, 14], [68, 34], [76, 62], [50, 78], [24, 62]],
+    extras: [
+      'M40 46 A2.5 2.5 0 1 0 45 46 A2.5 2.5 0 1 0 40 46',
+      'M55 46 A2.5 2.5 0 1 0 60 46 A2.5 2.5 0 1 0 55 46',
+      'M47 54 L53 54 L50 58 Z',
+      'M14 54 L32 56 M14 62 L32 60 M68 56 L86 54 M68 60 L86 62',
+    ],
+    themes: ['farm', 'home'],
+    simple: true,
+  },
+  bunny: {
+    name: 'зайче',
+    the: 'зайчето',
+    closed: true,
+    points: [[38, 42], [30, 12], [44, 14], [48, 38], [52, 38], [56, 14], [70, 12], [62, 42], [72, 72], [28, 72]],
+    extras: [
+      'M40 54 A2.5 2.5 0 1 0 45 54 A2.5 2.5 0 1 0 40 54',
+      'M55 54 A2.5 2.5 0 1 0 60 54 A2.5 2.5 0 1 0 55 54',
+      'M47 61 L53 61 L50 65 Z',
+    ],
+    themes: ['forest', 'spring', 'holidays'],
+    simple: true,
+  },
+  dinosaur: {
+    name: 'динозавър',
+    the: 'динозавъра',
+    closed: true,
+    points: [[14, 76], [36, 56], [62, 54], [70, 20], [88, 20], [86, 36], [76, 36], [76, 86], [54, 86], [42, 72]],
+    extras: ['M79 26 A2.2 2.2 0 1 0 83.4 26 A2.2 2.2 0 1 0 79 26', 'M78 32 Q82 34 85 32'],
+    themes: ['wild', 'toys'],
+  },
+  train: {
+    name: 'влакче',
+    the: 'влакчето',
+    closed: true,
+    points: [[16, 72], [24, 50], [28, 30], [40, 30], [40, 50], [58, 50], [58, 32], [84, 32], [84, 72]],
+    extras: [
+      'M64 40 H78 V52 H64 Z',
+      'M24 76 A8 8 0 1 0 40 76 A8 8 0 1 0 24 76',
+      'M48 76 A8 8 0 1 0 64 76 A8 8 0 1 0 48 76',
+      'M70 76 A9 9 0 1 0 88 76 A9 9 0 1 0 70 76',
+    ],
+    themes: ['transport', 'toys'],
+  },
+  airplane: {
+    name: 'самолет',
+    the: 'самолета',
+    closed: true,
+    points: [[14, 52], [24, 34], [34, 48], [52, 48], [64, 22], [72, 48], [90, 54], [70, 62], [58, 84], [46, 60]],
+    extras: [
+      'M76 50 L86 54 L76 56 Z',
+      'M36 53 A3 3 0 1 0 42 53 A3 3 0 1 0 36 53',
+      'M48 53 A3 3 0 1 0 54 53 A3 3 0 1 0 48 53',
+    ],
+    themes: ['transport'],
+  },
+  sun: {
+    name: 'слънце',
+    the: 'слънцето',
+    closed: true,
+    points: [[50, 12], [76, 24], [88, 50], [76, 76], [50, 88], [24, 76], [12, 50], [24, 24]],
+    extras: [
+      'M30 50 A20 20 0 1 0 70 50 A20 20 0 1 0 30 50',
+      'M42 46 A2.2 2.2 0 1 0 46.4 46 A2.2 2.2 0 1 0 42 46',
+      'M54 46 A2.2 2.2 0 1 0 58.4 46 A2.2 2.2 0 1 0 54 46',
+      'M42 56 Q50 63 58 56',
+    ],
+    themes: ['summer', 'spring', 'space'],
+    simple: true,
+  },
+  castle: {
+    name: 'замък',
+    the: 'замъка',
+    closed: true,
+    points: [[18, 86], [18, 42], [28, 22], [38, 42], [50, 16], [62, 42], [72, 22], [82, 42], [82, 86], [50, 86]],
+    extras: ['M42 86 V66 Q50 58 58 66 V86', 'M24 52 H32 V62 H24 Z', 'M68 52 H76 V62 H68 Z'],
+    themes: ['home', 'toys', 'holidays'],
+  },
+  snowman: {
+    name: 'снежен човек',
+    the: 'снежния човек',
+    closed: true,
+    points: [[38, 28], [38, 14], [62, 14], [62, 28], [68, 48], [76, 74], [66, 88], [34, 88], [24, 74]],
+    extras: [
+      'M44 34 A2 2 0 1 0 48 34 A2 2 0 1 0 44 34',
+      'M54 34 A2 2 0 1 0 58 34 A2 2 0 1 0 54 34',
+      'M50 38 L64 41 L50 43 Z',
+      'M36 46 H64',
+    ],
+    themes: ['winter', 'holidays'],
+    simple: true,
+  },
 };
 
 export const CONNECT_DOTS_IDS = Object.keys(CONNECT_DOTS_SHAPES) as ConnectDotsShapeId[];
@@ -482,16 +651,63 @@ const CONNECT_FOR_WORD: Record<string, ConnectDotsShapeId> = {
   пеперуда: 'butterfly',
   елха: 'tree',
   къща: 'house',
+  замък: 'castle',
   сърце: 'heart',
   ракета: 'rocket',
   кола: 'car',
+  влак: 'train',
+  самолет: 'airplane',
   риба: 'fish',
   лодка: 'boat',
   кораб: 'boat',
   звезда: 'star',
+  котка: 'cat',
+  коте: 'cat',
+  заек: 'bunny',
+  зайче: 'bunny',
+  динозавър: 'dinosaur',
+  слънце: 'sun',
+  снежен: 'snowman',
+};
+
+const ILLUST_TO_CONNECT: Partial<Record<IllustrationId, ConnectDotsShapeId>> = {
+  house: 'house',
+  apple: 'apple',
+  pine_tree: 'tree',
+  tree_deciduous: 'tree',
+  star: 'star',
+  boat: 'boat',
+  rocket: 'rocket',
+  fish: 'fish',
+  butterfly: 'butterfly',
+  mushroom: 'mushroom',
+  tulip: 'tulip',
+  car: 'car',
+  cat: 'cat',
+  bunny: 'bunny',
+  dinosaur: 'dinosaur',
+  train: 'train',
+  airplane: 'airplane',
+  sun: 'sun',
+  castle: 'castle',
+  snowman: 'snowman',
 };
 
 const CONNECT_STEMS: [string, ConnectDotsShapeId][] = [
+  ['динозавр', 'dinosaur'],
+  ['динозав', 'dinosaur'],
+  ['дино', 'dinosaur'],
+  ['самолет', 'airplane'],
+  ['влак', 'train'],
+  ['локомотив', 'train'],
+  ['зайч', 'bunny'],
+  ['заек', 'bunny'],
+  ['коте', 'cat'],
+  ['котк', 'cat'],
+  ['слънц', 'sun'],
+  ['замък', 'castle'],
+  ['дворец', 'castle'],
+  ['снеж', 'snowman'],
   ['пеперуд', 'butterfly'],
   ['ябълк', 'apple'],
   ['гъб', 'mushroom'],
@@ -512,13 +728,15 @@ const CONNECT_STEMS: [string, ConnectDotsShapeId][] = [
 ];
 
 export function matchConnectDotsShape(topic: string, focus?: Pic): ConnectDotsShapeId | undefined {
+  const exactIll = findExactIllustration(topic);
+  if (exactIll && ILLUST_TO_CONNECT[exactIll.id]) return ILLUST_TO_CONNECT[exactIll.id];
   if (focus) {
     const direct = CONNECT_FOR_WORD[focus.w.toLowerCase()];
     if (direct) return direct;
   }
-  const t = topic.trim().toLowerCase().replace(/ѝ/g, 'и');
-  if (!t) return undefined;
-  return CONNECT_STEMS.find(([stem]) => t.includes(stem))?.[1];
+  const words = tokenizeTopic(topic);
+  if (!words.length) return undefined;
+  return CONNECT_STEMS.find(([stem]) => hasStemAtWordStart(words, stem))?.[1];
 }
 
 export function connectDotsTask(
@@ -643,11 +861,55 @@ export const COLOR_CODE_SCENES: Record<ColorCodeSceneId, ColorCodeSceneMeta> = {
       { code: 4, name: 'синьо', hex: '#38bdf8' },
     ],
   },
+  castle_kingdom: {
+    title: 'Приказен замък',
+    themes: ['home', 'toys', 'holidays'],
+    legend: [
+      { code: 1, name: 'червено', hex: '#ef4444' },
+      { code: 2, name: 'жълто', hex: '#facc15' },
+      { code: 3, name: 'синьо', hex: '#38bdf8' },
+      { code: 4, name: 'зелено', hex: '#22c55e' },
+    ],
+  },
+  tractor_farm: {
+    title: 'Трактор на полето',
+    themes: ['transport', 'farm', 'jobs'],
+    legend: [
+      { code: 1, name: 'зелено', hex: '#22c55e' },
+      { code: 2, name: 'жълто', hex: '#facc15' },
+      { code: 3, name: 'червено', hex: '#ef4444' },
+      { code: 4, name: 'синьо', hex: '#38bdf8' },
+    ],
+  },
 };
 
 export const COLOR_CODE_IDS = Object.keys(COLOR_CODE_SCENES) as ColorCodeSceneId[];
 
+const ILLUST_TO_COLOR_CODE: Partial<Record<IllustrationId, ColorCodeSceneId>> = {
+  house: 'house_sun',
+  butterfly: 'butterfly_flower',
+  tulip: 'butterfly_flower',
+  daisy: 'butterfly_flower',
+  rocket: 'rocket_space',
+  planet: 'rocket_space',
+  moon: 'rocket_space',
+  boat: 'boat_sea',
+  apple: 'apple_tree',
+  tree_deciduous: 'apple_tree',
+  snowman: 'snowman_winter',
+  pine_tree: 'snowman_winter',
+  train: 'train_track',
+  mushroom: 'mushroom_forest',
+  castle: 'castle_kingdom',
+  tractor: 'tractor_farm',
+};
+
 const COLOR_CODE_STEMS: [string, ColorCodeSceneId][] = [
+  ['замък', 'castle_kingdom'],
+  ['дворец', 'castle_kingdom'],
+  ['принцес', 'castle_kingdom'],
+  ['трактор', 'tractor_farm'],
+  ['ферм', 'tractor_farm'],
   ['къщ', 'house_sun'],
   ['дом', 'house_sun'],
   ['пеперуд', 'butterfly_flower'],
@@ -671,9 +933,11 @@ const COLOR_CODE_STEMS: [string, ColorCodeSceneId][] = [
 ];
 
 export function matchColorCodeScene(topic: string): ColorCodeSceneId | undefined {
-  const t = topic.trim().toLowerCase().replace(/ѝ/g, 'и');
-  if (!t) return undefined;
-  return COLOR_CODE_STEMS.find(([stem]) => t.includes(stem))?.[1];
+  const exactIll = findExactIllustration(topic);
+  if (exactIll && ILLUST_TO_COLOR_CODE[exactIll.id]) return ILLUST_TO_COLOR_CODE[exactIll.id];
+  const words = tokenizeTopic(topic);
+  if (!words.length) return undefined;
+  return COLOR_CODE_STEMS.find(([stem]) => hasStemAtWordStart(words, stem))?.[1];
 }
 
 export function colorCodeTask(
@@ -702,10 +966,12 @@ export function colorCodeTask(
 
 export function shadowTask(topic: string, themeId: string, age: AgeGroup, forcedItem?: IllustrationId): WorksheetTask {
   const count = age === '1' || age === '2' ? 3 : 4;
+  const exact = findExactIllustration(topic);
+  const anchor = forcedItem ?? exact?.id;
   const picks = illustrationsForTopic(topic, themeId, Math.max(6, count)).map((x) => x.id);
-  const pinned = forcedItem ? [forcedItem, ...picks.filter((id) => id !== forcedItem)] : picks;
-  // Запазваме най-точно съвпадащата картинка (първите 1–2) и разбъркваме реда вляво
-  const chosen = topic.trim() || forcedItem ? pinned.slice(0, count) : shuffle(pinned).slice(0, count);
+  const pinned = anchor ? [anchor, ...picks.filter((id) => id !== anchor)] : picks;
+  // Запазваме точно посочената или разпознатата картинка и допълваме тематично
+  const chosen = topic.trim() || anchor ? pinned.slice(0, count) : shuffle(pinned).slice(0, count);
   const left: IllustrationId[] = shuffle(chosen);
   let right = shuffle(left);
   if (left.length > 1 && right.every((id, i) => id === left[i])) {
@@ -756,9 +1022,10 @@ export function describeCompare(t: Extract<WorksheetTask, { kind: 'compare' }>):
 /* ───────────────────────── Изрежи и подреди по големина ───────────────────────── */
 
 export function sizeOrderTask(topic: string, themeId: string, age: AgeGroup, forcedItem?: IllustrationId): WorksheetTask {
+  const exact = findExactIllustration(topic);
   const picks = illustrationsForTopic(topic, themeId, 4);
-  // При зададена тема взимаме най-точно съвпадащата картинка (picks[0]), а без тема — случайна
-  const item = forcedItem ?? (topic.trim() ? picks[0]!.id : shuffle(picks)[0]!.id);
+  // При зададен обект винаги използваме точното съвпадение от 132-те фигури, никога случайна картинка
+  const item = forcedItem ?? exact?.id ?? (topic.trim() ? picks[0]!.id : shuffle(picks)[0]!.id);
   const n = age === '1' || age === '2' ? 3 : 4;
   let order = shuffle(Array.from({ length: n }, (_, i) => i + 1));
   if (order.every((v, i) => v === i + 1)) order = order.reverse();
@@ -900,16 +1167,17 @@ const SHAPE_FIND_STEMS: [string, ShapeFindSceneId][] = [
   ['космос', 'rocket'],
   ['кораб', 'boat'],
   ['лодк', 'boat'],
-  ['мор', 'boat'],
+  ['море', 'boat'],
+  ['морск', 'boat'],
   ['градин', 'garden'],
   ['цвет', 'garden'],
   ['пролет', 'garden'],
 ];
 
 export function matchShapeFindScene(topic: string): ShapeFindSceneId | undefined {
-  const t = topic.trim().toLowerCase().replace(/ѝ/g, 'и');
-  if (!t) return undefined;
-  return SHAPE_FIND_STEMS.find(([stem]) => t.includes(stem))?.[1];
+  const words = tokenizeTopic(topic);
+  if (!words.length) return undefined;
+  return SHAPE_FIND_STEMS.find(([stem]) => hasStemAtWordStart(words, stem))?.[1];
 }
 
 export function shapeFindTask(
