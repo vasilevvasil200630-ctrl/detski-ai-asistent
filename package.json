@@ -53,6 +53,7 @@
     "typescript": "^5"
   },
   "overrides": {
-    "zod": "$zod"
+    "zod": "$zod",
+    "effect": "^3.22.5"
   }
 }

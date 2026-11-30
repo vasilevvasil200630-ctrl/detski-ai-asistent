@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,13 +13,13 @@ import { PrintButton } from "@/components/showcase/BulletinFooter";
 
 export const dynamic = "force-dynamic";
 
-async function load(slug: string, id: string) {
+const load = cache(async (slug: string, id: string) => {
   const row = await prisma.parentPost.findFirst({
     where: publicPostsWhere({ id, group: { slug, kindergartenId: KG.id } }),
     include: { group: { select: { name: true, ageGroup: true, slug: true } } },
   });
   return row && row.group ? row : null;
-}
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; id: string }> }): Promise<Metadata> {
   const { slug, id } = await params;

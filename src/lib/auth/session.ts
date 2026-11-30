@@ -1,6 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
-import { createHmac } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 import { SignJWT, jwtVerify } from "jose";
 
 // Копирано от МатураПлюс (src/lib/auth/session.ts): подписана JWT бисквитка (jose, HS256),
@@ -90,7 +91,18 @@ export async function createSession(
   });
 }
 
-export async function getSession(): Promise<SessionPayload | null> {
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && timingSafeEqual(ab, bb);
+}
+
+/**
+ * Връща активната сесия, проверена срещу базата.
+ * Обвита е в React `cache()`, така че многократни извиквания в рамките на една заявка
+ * (напр. `generateMetadata` + страницата) правят само една проверка към Postgres.
+ */
+export const getSession = cache(async (): Promise<SessionPayload | null> => {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   const decrypted = await decryptSession(token);
@@ -104,7 +116,7 @@ export async function getSession(): Promise<SessionPayload | null> {
       select: { email: true, name: true, passwordHash: true, kgRole: true, kindergartenId: true, removedAt: true },
     });
     if (!dbUser || dbUser.removedAt) return null;
-    if (!decrypted.pv || decrypted.pv !== passwordVersion(dbUser.passwordHash)) return null;
+    if (!decrypted.pv || !safeEqual(decrypted.pv, passwordVersion(dbUser.passwordHash))) return null;
     // Директорът е махнал имейла от списъка с разрешени → сесията спира веднага
     const { userHasAccess } = await import("@/lib/allowed-emails");
     if (!(await userHasAccess(dbUser))) return null;
@@ -117,7 +129,7 @@ export async function getSession(): Promise<SessionPayload | null> {
     }
     return decrypted;
   }
-}
+});
 
 export async function deleteSession(): Promise<void> {
   const jar = await cookies();

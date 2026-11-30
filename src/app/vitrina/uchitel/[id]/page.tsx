@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,9 +11,9 @@ import { AGE_SHORT } from "@/services/materialText";
 
 export const dynamic = "force-dynamic";
 
-async function load(id: string) {
+const load = cache(async (id: string) => {
   const teacher = await prisma.user.findFirst({
-    where: { id, kindergartenId: KG.id },
+    where: { id, kindergartenId: KG.id, removedAt: null },
     select: { id: true, name: true, avatar: true, groupName: true, ageGroup: true, showcaseBio: true },
   });
   if (!teacher) return null;
@@ -23,7 +24,7 @@ async function load(id: string) {
   });
   // Учител без одобрени дейности не се показва публично
   return rows.length ? { teacher, items: rows.map((r) => toShowcaseView(r, { forPublic: true })) } : null;
-}
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const data = await load((await params).id);

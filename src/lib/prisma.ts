@@ -12,10 +12,15 @@ function createClient(): PrismaClient {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set. Configure a Postgres connection string.");
   }
-  // По желание: таван на връзките на инстанция (напр. 1 за локалната PGlite база, която
-  // не понася паралелни връзки). Без настройката важи стандартният пул на node-postgres.
+  // По желание: таван на връзките на инстанция (напр. 1 за локалната PGlite база).
+  // Изричните таймаути предпазват serverless функциите от 60-секундно увисване при мрежов проблем.
   const poolMax = Number(process.env.DATABASE_POOL_MAX);
-  const adapter = new PrismaPg({ connectionString, ...(poolMax > 0 ? { max: poolMax } : {}) });
+  const adapter = new PrismaPg({
+    connectionString,
+    max: poolMax > 0 ? poolMax : 10,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+  });
   return new PrismaClient({ adapter });
 }
 

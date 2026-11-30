@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,10 +11,10 @@ import { showcaseKind } from "@/lib/showcase-shared";
 
 export const dynamic = "force-dynamic";
 
-async function load(id: string) {
+const load = cache(async (id: string) => {
   const row = await prisma.showcaseItem.findFirst({ where: publicShowcaseWhere({ id }), include: SHOWCASE_INCLUDE });
   return row ? toShowcaseView(row, { forPublic: true }) : null;
-}
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const item = await load((await params).id);

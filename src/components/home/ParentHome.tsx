@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarHeart, Images, Megaphone, Newspaper, ShieldCheck, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { KG } from "@/config/kindergarten";
+import { getBaseAppUrl } from "@/lib/email/config";
 import { monthLabel, publicShowcaseWhere, SHOWCASE_INCLUDE, showcaseMonths, showcaseTeachers, toShowcaseView } from "@/lib/showcase";
 import { ShowcaseCard, TeacherCard } from "@/components/showcase/ShowcaseCards";
 import { upcomingHolidayDates } from "@/services/thematicPlan";
@@ -21,21 +22,52 @@ function dayLabel(iso: string, plusDays = 0): string {
  * без регистрация и без лични данни на посетителя; входът за учители е малка връзка.
  */
 export async function ParentHome() {
-  const [teachers, months, rows, groups, kgPosts] = await Promise.all([
-    showcaseTeachers(),
-    showcaseMonths(),
-    prisma.showcaseItem.findMany({ where: publicShowcaseWhere(), include: SHOWCASE_INCLUDE, orderBy: { publishedAt: "desc" }, take: 6 }),
-    publicGroups(),
-    // Обявите на директора за цялата градина
-    prisma.parentPost.findMany({ where: publicPostsWhere({ groupId: null }), include: PARENT_POST_INCLUDE, orderBy: [{ eventDate: "asc" }, { publishedAt: "desc" }], take: 5 }),
-  ]);
+  let teachers: Awaited<ReturnType<typeof showcaseTeachers>> = [];
+  let months: Awaited<ReturnType<typeof showcaseMonths>> = [];
+  let rows: Awaited<ReturnType<typeof prisma.showcaseItem.findMany<{ include: typeof SHOWCASE_INCLUDE }>>> = [];
+  let groups: Awaited<ReturnType<typeof publicGroups>> = [];
+  let kgPosts: Awaited<ReturnType<typeof prisma.parentPost.findMany<{ include: typeof PARENT_POST_INCLUDE }>>> = [];
+
+  try {
+    [teachers, months, rows, groups, kgPosts] = await Promise.all([
+      showcaseTeachers(),
+      showcaseMonths(),
+      prisma.showcaseItem.findMany({ where: publicShowcaseWhere(), include: SHOWCASE_INCLUDE, orderBy: { publishedAt: "desc" }, take: 6 }),
+      publicGroups(),
+      // Обявите на директора за цялата градина
+      prisma.parentPost.findMany({ where: publicPostsWhere({ groupId: null }), include: PARENT_POST_INCLUDE, orderBy: [{ eventDate: "asc" }, { publishedAt: "desc" }], take: 5 }),
+    ]);
+  } catch (err) {
+    console.error("[ParentHome] DB unavailable, rendering fallback home:", err instanceof Error ? err.message : err);
+  }
   const notices = kgPosts.map((p) => toParentPostView(p, null));
   const items = rows.map((r) => toShowcaseView(r, { forPublic: true }));
   const holidays = upcomingHolidayDates(4);
   const latestMonth = months[0];
+  const baseUrl = getBaseAppUrl();
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Preschool",
+    name: KG.fullName,
+    alternateName: KG.name,
+    url: baseUrl,
+    sameAs: [KG.officialSite],
+    email: KG.email,
+    logo: `${baseUrl}${KG.logo}`,
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: KG.village,
+      addressRegion: KG.region,
+      addressCountry: "BG",
+    },
+  };
 
   return (
     <main>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
       {/* Заглавието в средата, оранжево — като на официалния сайт */}
       <section className="border-b border-slate-200">
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-8 text-center sm:px-6 sm:pt-10">

@@ -5,6 +5,7 @@
  * Без path alias-и — файлът се импортира и от next.config.ts.
  */
 export const PRIVATE_PAGE_ROUTES = [
+  "/rabota-s-deca",
   "/za-roditelite",
   "/otcheti",
   "/games",

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -101,12 +102,6 @@ export function currentSchoolYear(now = new Date()): number {
 /** Темата на седмицата за групата: от утвърденото разпределение на учител от групата, което той е показал на родителите. */
 export async function weekThemeForGroup(teacherIds: string[], now = new Date()) {
   if (!teacherIds.length) return null;
-  const plan = await prisma.thematicPlan.findFirst({
-    where: { authorId: { in: teacherIds }, schoolYear: currentSchoolYear(now), approvedAt: { not: null }, showToParents: true },
-    orderBy: { updatedAt: "desc" },
-    select: { ageGroup: true },
-  });
-  if (!plan) return null;
   const today = new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
   const week = await prisma.thematicWeek.findFirst({
     where: {
@@ -114,7 +109,7 @@ export async function weekThemeForGroup(teacherIds: string[], now = new Date()) 
       endDate: { gte: today },
       theme: { not: "" },
     },
-    orderBy: { startDate: "asc" },
+    orderBy: [{ startDate: "asc" }, { plan: { updatedAt: "desc" } }],
     select: { theme: true, startDate: true, endDate: true, situations: true },
   });
   if (!week) return null;
@@ -131,8 +126,8 @@ export async function weekThemeForGroup(teacherIds: string[], now = new Date()) 
   };
 }
 
-/** Всичко за страницата на групата за родителите (само одобреното). */
-export async function groupPageData(slug: string) {
+/** Всичко за страницата на групата за родителите (само одобреното; дедупликирано за заявка). */
+export const groupPageData = cache(async (slug: string) => {
   const group = await prisma.group.findUnique({
     where: { kindergartenId_slug: { kindergartenId: KG.id, slug } },
     include: { teachers: { where: ACTIVE_TEACHER, select: TEACHER_SELECT, orderBy: { name: "asc" } } },
@@ -143,4 +138,4 @@ export async function groupPageData(slug: string) {
     weekThemeForGroup(group.teachers.map((t) => t.id)),
   ]);
   return { group: toGroupView(group), posts: posts.map((p) => toParentPostView(p, null)), theme };
-}
+});
