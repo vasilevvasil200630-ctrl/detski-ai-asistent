@@ -32,7 +32,7 @@
 npm install
 cp .env.example .env.local   # попълни SESSION_SECRET (и GEMINI_API_KEY по желание)
 npm run db:dev               # локален Postgres (PGlite); копирай TCP адреса в DATABASE_URL
-npm run db:migrate:deploy    # създава таблиците
+npm run db:migrate:empty     # създава таблиците в нова, празна база
 npm run dev                  # http://localhost:3000
 ```
 

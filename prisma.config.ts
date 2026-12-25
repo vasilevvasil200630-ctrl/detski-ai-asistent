@@ -10,7 +10,8 @@ loadEnv({ path: ".env.local", override: true });
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
-    path: "prisma/migrations",
+    // MIGRATIONS_PATH се подава само от scripts/migrate-empty-db.mjs
+    path: process.env["MIGRATIONS_PATH"] || "prisma/migrations",
   },
   datasource: {
     // Само за Prisma CLI (migrate status/deploy/diff). Supabase pooler-ът в transaction режим
