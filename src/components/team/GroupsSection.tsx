@@ -64,7 +64,7 @@ export function GroupsSection({ groups, onChange }: { groups: GroupView[]; onCha
   return (
     <section aria-labelledby="groups-title" className="mt-8">
       <h2 id="groups-title" className="flex items-center gap-2 text-lg font-bold text-slate-900">
-        <Users className="h-5 w-5 text-slate-500" aria-hidden /> Групи <span className="text-sm font-normal text-slate-400">{groups.length}</span>
+        <Users className="h-5 w-5 text-slate-500" aria-hidden /> Групи <span className="text-sm font-normal text-slate-500">{groups.length}</span>
       </h2>
       <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-600">
         Всяка група има страница за родителите с одобреното от вас: темата на седмицата, покани и писма, обяви, стихчета и песни. Сложете

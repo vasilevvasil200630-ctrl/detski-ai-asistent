@@ -173,8 +173,8 @@
   --color-emerald-300: #82deaa;
   --color-emerald-400: #48c983;
   --color-emerald-500: #23ad63;
-  --color-emerald-600: #1ea858;
-  --color-emerald-700: #168546;
+  --color-emerald-600: #168546;
+  --color-emerald-700: #15773f;
   --color-emerald-800: #15693a;
   --color-emerald-900: #135631;
   --color-emerald-950: #06301a;
@@ -553,16 +553,16 @@ textarea,
   box-shadow: 0 2px 12px rgba(61, 47, 0, 0.08);
 }
 
-.kg-app :is(h1, h2.font-display, h2, h3):not(.print-sheet *, .certificate-sheet *, .print-card *, [role="dialog"] *) {
+.kg-app :is(h1, h2, h3):not(.print-sheet *, .certificate-sheet *, .print-card *, [role="dialog"] *) {
   font-family: var(--font-hand);
   font-size-adjust: 0.5;
   font-weight: 700;
   letter-spacing: 0;
 }
-.kg-app :is(h1, h2.font-display):not(.print-sheet *, .certificate-sheet *, .print-card *) {
+.kg-app h1:not(.print-sheet *, .certificate-sheet *, .print-card *) {
   color: var(--kg-orange-ink);
 }
-.kg-app :is(h2:not(.font-display), h3):not(.print-sheet *, .certificate-sheet *, .print-card *, [role="dialog"] *) {
+.kg-app :is(h2, h3):not(.print-sheet *, .certificate-sheet *, .print-card *, [role="dialog"] *) {
   color: var(--kg-green-ink);
 }
 

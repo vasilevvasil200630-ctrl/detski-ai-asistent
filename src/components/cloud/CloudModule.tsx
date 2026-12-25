@@ -221,7 +221,8 @@ export function CloudModule({ user }: { user: SessionTeacher }) {
           </p>
         </div>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-          {usage && <UsageMeter usage={usage} />}
+          {/* Мястото се пази, докато се зареди — иначе страницата подскача */}
+          {usage ? <UsageMeter usage={usage} /> : <div className="h-[34px] min-w-[220px]" aria-hidden />}
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
@@ -285,7 +286,7 @@ export function CloudModule({ user }: { user: SessionTeacher }) {
                         <FolderOpen className={`h-4 w-4 shrink-0 ${active ? "text-white" : "text-slate-400"}`} aria-hidden />
                         {f.label}
                       </span>
-                      <span className={`tabular-nums text-xs ${active ? "text-white/80" : "text-slate-400"}`}>{f.count}</span>
+                      <span className={`tabular-nums text-xs ${active ? "text-white" : "text-slate-500"}`}>{f.count}</span>
                     </button>
                   </li>
                 );

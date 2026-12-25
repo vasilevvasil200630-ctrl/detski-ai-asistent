@@ -89,10 +89,10 @@ function PlanBlockView({ b, highlight = false }: { b: PlanBlock; highlight?: boo
   const single = b.items.length === 1 && !b.numbered;
   return (
     <div className={highlight ? 'p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2' : ''}>
-      <h5 className="font-semibold text-slate-900 text-xs mb-2 flex items-center gap-1.5">
+      <h4 className="font-semibold text-slate-900 text-xs mb-2 flex items-center gap-1.5">
         {highlight && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
         <span>{b.title}:</span>
-      </h5>
+      </h4>
       {b.note && <p className="text-xs text-slate-500 -mt-1 mb-2">{b.note}</p>}
       {single ? (
         <p className="text-slate-700">{b.items[0]}</p>
@@ -303,9 +303,9 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
       <div className="border-b border-slate-200 pb-6">
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
           <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold ">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold ">
               План-конспект по ДОС
-            </h2>
+            </h1>
             <p className="text-slate-600 text-sm sm:text-base mt-1 max-w-3xl">
               Изберете група, направление и тема. Получавате план-конспект на педагогическа ситуация,
               авторска приказка към темата и бележка за родителите.
@@ -353,7 +353,7 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                   <span>{g.label}</span>
                   <span
                     className={`text-xs px-2 py-0.5 rounded-full font-bold ${
-                      active ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-700'
+                      active ? 'bg-black/20 text-white' : 'bg-slate-200 text-slate-700'
                     }`}
                   >
                     {g.badge}
@@ -558,9 +558,9 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
           <div className="w-20 h-20 mx-auto rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-sm">
             <Sparkles className="w-10 h-10" />
           </div>
-          <h3 className="font-display text-xl sm:text-2xl font-semibold text-slate-900">
+          <h2 className="font-display text-xl sm:text-2xl font-semibold text-slate-900">
             Подготвяме методическа разработка по тема: „{topic || 'Есен в гората'}“
-          </h3>
+          </h2>
           <p className="text-base sm:text-lg font-bold text-indigo-700 max-w-2xl mx-auto">
             {thinkingSteps[thinkingPhase]}
           </p>
@@ -616,9 +616,9 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                   {plan.ageGroupLabel} • {plan.directionLabel}
                 </span>
               </div>
-              <h3 className="font-display text-xl sm:text-2xl font-semibold text-slate-900 mt-1">
+              <h2 className="font-display text-xl sm:text-2xl font-semibold text-slate-900 mt-1">
                 Тема: „{plan.topic}“
-              </h3>
+              </h2>
             </div>
 
             <div className="no-print flex flex-wrap items-center gap-2">
@@ -714,7 +714,7 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                 onClick={() => setActiveTab('parents')}
                 className={`py-3.5 px-4 rounded-xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
                   activeTab === 'parents'
-                    ? 'bg-rose-500 text-white shadow-sm'
+                    ? 'bg-rose-600 text-white shadow-sm'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-700'
                 }`}
               >
@@ -747,18 +747,18 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                       <ClipboardList className="w-6 h-6" />
                     </div>
                     <div>
-                      <span className="text-[11px] font-semibold text-emerald-100">
+                      <span className="text-[11px] font-semibold text-white">
                         Секция 1 • Методика и ДОС
                       </span>
-                      <h4 className="font-display text-lg sm:text-xl font-semibold">
+                      <h3 className="font-display text-lg sm:text-xl font-semibold">
                         План-конспект на ситуация
-                      </h4>
+                      </h3>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => copyText('plan', formatPlanText(plan))}
-                    className="no-print px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                    className="no-print px-3 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 text-xs font-semibold flex items-center gap-1.5 shrink-0"
                   >
                     {copiedSection === 'plan' ? (
                       <>
@@ -805,10 +805,10 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
 
                   {/* Ход на ситуацията по минути */}
                   <div>
-                    <h5 className="font-semibold text-slate-900 text-xs mb-3 flex items-center gap-1.5">
+                    <h4 className="font-semibold text-slate-900 text-xs mb-3 flex items-center gap-1.5">
                       <Clock className="w-4 h-4 text-emerald-600" />
                       <span>Ход на ситуацията по минути:</span>
-                    </h5>
+                    </h4>
                     <div className="space-y-3">
                       {plan.stages.map((st, i) => (
                         <div
@@ -854,12 +854,12 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                       <BookOpen className="w-6 h-6" />
                     </div>
                     <div>
-                      <span className="text-[11px] font-semibold text-indigo-100">
+                      <span className="text-[11px] font-semibold text-white">
                         Секция 2 • Художествен текст
                       </span>
-                      <h4 className="font-display text-lg sm:text-xl font-semibold">
+                      <h3 className="font-display text-lg sm:text-xl font-semibold">
                         Авторска приказка към темата
-                      </h4>
+                      </h3>
                     </div>
                   </div>
                   <div className="no-print flex items-center gap-1.5">
@@ -867,7 +867,7 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                       type="button"
                       onClick={handleSpeakStory}
                       title="Прочети приказката на глас"
-                      className="px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 text-xs font-semibold flex items-center gap-1"
                     >
                       <Volume2 className="w-4 h-4" />
                       <span>{isSpeakingStory ? 'Спри' : 'Чуй'}</span>
@@ -875,7 +875,7 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => copyText('story', formatStoryText(plan))}
-                      className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 text-xs font-semibold flex items-center gap-1.5"
                     >
                       {copiedSection === 'story' ? (
                         <>
@@ -897,9 +897,9 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                     <div className="text-xs font-semibold text-indigo-700">
                       Заглавие на приказката:
                     </div>
-                    <h5 className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-0.5">
+                    <h4 className="font-display text-lg sm:text-xl font-semibold text-slate-900 mt-0.5">
                       „{plan.story.title}“
-                    </h5>
+                    </h4>
                     <p className="text-xs font-bold text-indigo-800 mt-1">
                       Главен герой: {plan.story.hero}
                     </p>
@@ -919,10 +919,10 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
 
                   {/* 3 Questions for pedagogical conversation */}
                   <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2.5">
-                    <h5 className="font-semibold text-indigo-950 text-xs flex items-center gap-1.5">
+                    <h4 className="font-semibold text-indigo-950 text-xs flex items-center gap-1.5">
                       <HelpCircle className="w-4 h-4 text-indigo-600" />
                       <span>3 въпроса за беседа след прочитането:</span>
-                    </h5>
+                    </h4>
                     <ol className="space-y-2">
                       {plan.story.discussionQuestions.map((q, idx) => (
                         <li key={idx} className="flex items-start gap-2.5 text-slate-800 font-semibold">
@@ -946,24 +946,24 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                 : {})}
             >
               <article className="print-card rounded-2xl bg-white border border-rose-200 shadow-sm overflow-hidden">
-                <div className="p-5 sm:p-6 bg-rose-500 text-white flex items-center justify-between gap-3">
+                <div className="p-5 sm:p-6 bg-rose-600 text-white flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                       <HeartHandshake className="w-6 h-6" />
                     </div>
                     <div>
-                      <span className="text-[11px] font-semibold text-rose-100">
+                      <span className="text-[11px] font-semibold text-white">
                         Секция 3 • Партньорство със семейството
                       </span>
-                      <h4 className="font-display text-lg sm:text-xl font-semibold">
+                      <h3 className="font-display text-lg sm:text-xl font-semibold">
                         Бележка за родителите (Viber / Табло)
-                      </h4>
+                      </h3>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => copyText('parents', formatParentNoteText(plan))}
-                    className="no-print px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                    className="no-print px-3 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 text-xs font-semibold flex items-center gap-1.5 shrink-0"
                   >
                     {copiedSection === 'parents' ? (
                       <>

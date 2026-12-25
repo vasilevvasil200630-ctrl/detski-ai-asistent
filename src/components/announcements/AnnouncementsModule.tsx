@@ -225,7 +225,7 @@ export function AnnouncementsModule() {
                     <button
                       type="button"
                       onClick={() => markRead(item)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
                     >
                       <Check className="h-4 w-4" aria-hidden /> Прочетох
                     </button>

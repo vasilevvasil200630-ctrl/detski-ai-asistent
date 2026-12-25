@@ -56,7 +56,7 @@ export const GoldenPromptsModule: React.FC<GoldenPromptsModuleProps> = ({
   // QR Modal State
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [qrMode, setQrMode] = useState<'cheatsheet' | 'custom_url'>('custom_url');
-  const [customUrl, setCustomUrl] = useState('https://vasilevvasil200630-ctrl.github.io/detski-ai-asistent/');
+  const [customUrl, setCustomUrl] = useState('');
   // Адресът на сайта се взима в браузъра (при сървърното рендериране window липсва)
   useEffect(() => {
     if (window.location.origin.startsWith('http')) setCustomUrl(window.location.origin + '/prompts');
@@ -244,9 +244,9 @@ export const GoldenPromptsModule: React.FC<GoldenPromptsModuleProps> = ({
       <div className="border-b border-slate-200 pb-6">
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
           <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold ">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold ">
               Златни промптове
-            </h2>
+            </h1>
             <p className="text-slate-600 text-sm sm:text-base mt-1 max-w-2xl">
               Изпитани шаблони за ChatGPT, Gemini и Claude за планиране, празници, родители и приобщаващо образование.
               Добавете своята тема, копирайте промпта или го запазете в библиотеката си.
@@ -278,10 +278,10 @@ export const GoldenPromptsModule: React.FC<GoldenPromptsModuleProps> = ({
       {/* Visual 4-Step Formula Box for Teaching Prompt Engineering to Kindergarten Teachers */}
       <div className="rounded-2xl bg-white/95 p-6 sm:p-7 border border-amber-200/80 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <h3 className="font-display text-lg sm:text-xl font-semibold text-slate-900 flex items-center gap-2">
+          <h2 className="font-display text-lg sm:text-xl font-semibold text-slate-900 flex items-center gap-2">
             <Wand2 className="w-5 h-5 text-amber-600" />
             <span>Тайната формула на перфектния учителски промпт (4 стъпки):</span>
-          </h3>
+          </h2>
           <span className="text-xs font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-full">
             Покажете тази формула на екрана по време на обучението
           </span>
@@ -354,7 +354,7 @@ export const GoldenPromptsModule: React.FC<GoldenPromptsModuleProps> = ({
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold border transition-all flex items-center gap-1.5 ${
                   active
-                    ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                    ? 'bg-amber-700 text-white border-amber-700 shadow-sm'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                 }`}
               >
@@ -392,13 +392,13 @@ export const GoldenPromptsModule: React.FC<GoldenPromptsModuleProps> = ({
                   </span>
                 </div>
 
-                <h4
+                <h3
                   className={`font-display font-semibold text-slate-900 leading-snug ${
                     projectorMode ? 'text-xl sm:text-2xl' : 'text-lg sm:text-xl'
                   }`}
                 >
                   {item.title}
-                </h4>
+                </h3>
 
                 {/* Interactive Variable Input */}
                 <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-1.5">
@@ -453,9 +453,9 @@ export const GoldenPromptsModule: React.FC<GoldenPromptsModuleProps> = ({
                         Скрий
                       </button>
                     </div>
-                    <h5 className="font-display font-semibold text-slate-900 text-base">
+                    <h4 className="font-display font-semibold text-slate-900 text-base">
                       {sampleOutput.title}
-                    </h5>
+                    </h4>
                     <div className="space-y-2 text-xs sm:text-sm text-slate-800 leading-relaxed">
                       {sampleOutput.content.map((line, i) => (
                         <p key={i} className="whitespace-pre-line bg-white/80 p-3 rounded-xl border border-emerald-100">
@@ -539,13 +539,13 @@ export const GoldenPromptsModule: React.FC<GoldenPromptsModuleProps> = ({
         <div className="p-6 sm:p-8 space-y-6">
           <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-sm shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-amber-700 text-white flex items-center justify-center shadow-sm shrink-0">
                 <QrCode className="w-6 h-6" />
               </div>
               <div>
-                <h3 id={qrTitleId} className="font-display text-xl sm:text-2xl font-semibold text-slate-900">
+                <h2 id={qrTitleId} className="font-display text-xl sm:text-2xl font-semibold text-slate-900">
                   Сканирайте QR кода с телефона
-                </h3>
+                </h2>
                 <p className="text-sm text-slate-600">
                   Насочете камерата на телефона си към проектора, за да запазите формулата или линка!
                 </p>

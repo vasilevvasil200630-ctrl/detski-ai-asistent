@@ -40,7 +40,7 @@ export default async function GroupPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const data = await groupPageData(slug);
   if (!data) notFound();
-  const { group, posts, theme } = data;
+  const { group, posts, theme, showcaseTeacherIds } = data;
   const notices = posts.filter((p) => p.kind === "NOTICE");
   const letters = posts.filter((p) => p.kind === "LETTER");
   const verses = posts.filter((p) => p.kind === "VERSES");
@@ -56,18 +56,30 @@ export default async function GroupPage({ params }: { params: Promise<{ slug: st
       <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{group.label}</h1>
       {group.teachers.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-3">
-          {group.teachers.map((t) => (
-            <li key={t.id}>
-              <Link href={`/vitrina/uchitel/${t.id}`} className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-4 text-sm hover:bg-slate-50">
+          {group.teachers.map((t) => {
+            const chip = "flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-4 text-sm";
+            const content = (
+              <>
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-[#f4f9e8] text-lg" aria-hidden>
                   {t.avatar}
                 </span>
                 <span>
                   <span className="font-semibold text-slate-900">{t.name}</span> <span className="text-slate-500">· {t.jobTitle}</span>
                 </span>
-              </Link>
-            </li>
-          ))}
+              </>
+            );
+            return (
+              <li key={t.id}>
+                {showcaseTeacherIds.includes(t.id) ? (
+                  <Link href={`/vitrina/uchitel/${t.id}`} className={`${chip} hover:bg-slate-50`}>
+                    {content}
+                  </Link>
+                ) : (
+                  <span className={chip}>{content}</span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 

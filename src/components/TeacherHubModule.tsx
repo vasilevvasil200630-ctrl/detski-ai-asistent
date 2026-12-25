@@ -123,9 +123,9 @@ export const TeacherHubModule: React.FC<TeacherHubModuleProps> = ({
       {/* Заглавна карта */}
       <div className="border-b border-slate-200 pb-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
         <div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold ">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold ">
             Учителски хъб{kg ? `: ${kg.name}${kg.city ? ` (${kg.city})` : ''}` : ''}
-          </h2>
+          </h1>
           <p className="text-slate-600 text-sm sm:text-base mt-1 max-w-3xl">
             {kg?.motto ? `„${kg.motto}“ — ` : ''}Споделяйте любимите си игри в общата банка на екипа — всички колеги от градината ги виждат веднага.
           </p>
@@ -170,10 +170,10 @@ export const TeacherHubModule: React.FC<TeacherHubModuleProps> = ({
       {teacher && (
         <div className="rounded-2xl bg-white/95 p-6 sm:p-7 border border-slate-200 shadow-sm space-y-5">
           <div className="pb-4 border-b border-slate-100">
-            <h3 className="font-display text-lg sm:text-xl font-semibold text-slate-900 flex items-center gap-2">
+            <h2 className="font-display text-lg sm:text-xl font-semibold text-slate-900 flex items-center gap-2">
               <Users className="w-5 h-5 text-indigo-700" />
               <span>Учителски екип{kg ? ` на ${kg.name}` : ''} ({team.length})</span>
-            </h3>
+            </h2>
             <p className="text-xs sm:text-sm text-slate-600">Всеки колега влиза със собствен профил — генераторът се настройва за неговата група.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -209,10 +209,10 @@ export const TeacherHubModule: React.FC<TeacherHubModuleProps> = ({
         <div className="rounded-2xl bg-white/95 p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
             <div>
-              <h3 className="font-display text-xl sm:text-2xl font-semibold text-slate-900 flex items-center gap-2">
+              <h2 className="font-display text-xl sm:text-2xl font-semibold text-slate-900 flex items-center gap-2">
                 <Award className="w-6 h-6 text-amber-500" />
                 <span>Споделена колективна банка за идеи ({filteredBank.length})</span>
-              </h3>
+              </h2>
               <p className="text-xs sm:text-sm text-slate-600">
                 Всички колеги от детската градина виждат споделените игри, могат да ги филтрират по възрастови групи и да ги ползват веднага!
               </p>
@@ -342,9 +342,9 @@ export const TeacherHubModule: React.FC<TeacherHubModuleProps> = ({
                         </span>
                       ))}
                     </div>
-                    <h4 className={`font-display font-semibold text-slate-900 ${projectorMode ? 'text-xl' : 'text-lg'}`}>
+                    <h3 className={`font-display font-semibold text-slate-900 ${projectorMode ? 'text-xl' : 'text-lg'}`}>
                       {item.game.title}
-                    </h4>
+                    </h3>
                     <p className="text-xs text-slate-600 mt-0.5">{item.game.subtitle}</p>
                   </div>
 
@@ -365,9 +365,9 @@ export const TeacherHubModule: React.FC<TeacherHubModuleProps> = ({
 
                   {/* Steps */}
                   <div>
-                    <h5 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-2">
+                    <h4 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-2">
                       <Target className="w-4 h-4 text-emerald-600" /> Стъпка по стъпка правила за децата:
-                    </h5>
+                    </h4>
                     <ol className="space-y-1.5">
                       {item.game.steps.map((s, i) => (
                         <li key={i} className="flex items-start gap-2 text-xs sm:text-sm text-slate-700">
@@ -404,7 +404,7 @@ export const TeacherHubModule: React.FC<TeacherHubModuleProps> = ({
                   type="button"
                   onClick={() => onToggleLikeGame(item.id)}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all ${
-                    item.likedByMe ? 'bg-rose-500 text-white border-rose-500' : 'bg-white hover:bg-rose-50 text-rose-700 border-rose-200'
+                    item.likedByMe ? 'bg-rose-600 text-white border-rose-600' : 'bg-white hover:bg-rose-50 text-rose-700 border-rose-200'
                   }`}
                 >
                   <Heart className={`w-4 h-4 ${item.likedByMe ? 'fill-white' : 'fill-rose-500 text-rose-500'}`} />

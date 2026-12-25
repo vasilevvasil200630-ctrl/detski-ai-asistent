@@ -97,7 +97,7 @@ function QrPoster() {
               <input type="radio" name="qr-target" checked={target === o.id} onChange={() => setTarget(o.id)} className="mt-0.5 accent-[#4d7a0a]" />
               <span>
                 <span className="block font-semibold text-slate-800">{o.label}</span>
-                <span className="block text-xs text-slate-500">{o.hint}</span>
+                <span className="block text-xs text-slate-600">{o.hint}</span>
               </span>
             </label>
           ))}

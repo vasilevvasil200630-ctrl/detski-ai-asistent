@@ -21,7 +21,7 @@ import {
 import { toast } from "@/components/Toaster";
 import { GroupsSection } from "./GroupsSection";
 import { ParentLinkSection } from "./ParentLinkSection";
-import { AllowedEmailsSection } from "./AllowedEmailsSection";
+import { AllowedEmailsSection, loadAllowedEmails, type AllowedEmails } from "./AllowedEmailsSection";
 import type { GroupView } from "@/lib/parents-shared";
 import { AGE_SHORT } from "@/services/materialText";
 
@@ -233,6 +233,7 @@ type Dialog =
 export function TeamAdminModule() {
   // Списъкът с разрешени имейли: когато е включен, кодът и „Приемане на нови учители“ не важат
   const [listActive, setListActive] = useState<boolean | null>(null);
+  const [allowed, setAllowed] = useState<AllowedEmails | "error" | null>(null);
   const [data, setData] = useState<TeamData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -255,6 +256,12 @@ export function TeamAdminModule() {
 
   useEffect(() => {
     void load();
+    loadAllowedEmails()
+      .then((d) => {
+        setAllowed(d);
+        setListActive(d.emails.length > 0);
+      })
+      .catch(() => setAllowed("error"));
   }, [load]);
 
   async function act(
@@ -348,9 +355,9 @@ export function TeamAdminModule() {
         {error}
       </p>
     );
-  if (!data) {
+  if (!data || !allowed) {
     return (
-      <div className="flex justify-center py-24">
+      <div className="flex min-h-[80vh] items-center justify-center">
         <Loader2
           className="h-7 w-7 animate-spin text-slate-400"
           aria-label="Зареждане"
@@ -373,7 +380,13 @@ export function TeamAdminModule() {
         </p>
       </header>
 
-      <AllowedEmailsSection onActiveChange={setListActive} />
+      {allowed === "error" ? (
+        <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          Списъкът с разрешени имейли не можа да се зареди. Презаредете страницата.
+        </p>
+      ) : (
+        <AllowedEmailsSection initial={allowed} onActiveChange={setListActive} />
+      )}
 
       {listActive === false && (
       <section
