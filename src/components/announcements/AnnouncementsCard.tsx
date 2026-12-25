@@ -26,7 +26,7 @@ export function AnnouncementsCard({ isAdmin }: { isAdmin: boolean }) {
       <div className="flex items-center justify-between gap-2">
         <h2 id="dash-announcements" className="flex items-center gap-2 text-sm font-semibold text-slate-500">
           <Megaphone className="h-4 w-4" aria-hidden /> Обяви
-          {urgent.length > 0 && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">{urgent.length} {urgent.length === 1 ? "важна" : "важни"}</span>}
+          {urgent.length > 0 && <span className="rounded-full bg-amber-700 px-2 py-0.5 text-xs font-bold text-white">{urgent.length} {urgent.length === 1 ? "важна" : "важни"}</span>}
         </h2>
         <Link href="/announcements" className="inline-flex items-center gap-1 text-sm font-semibold text-[#4d7a0a] hover:underline">
           {isAdmin && items.length === 0 ? "Напиши обява" : "Всички"} <ArrowRight className="h-3.5 w-3.5" />

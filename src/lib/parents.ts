@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { KG } from "@/config/kindergarten";
+import { publicShowcaseWhere } from "@/lib/showcase";
 import { groupLabel, type GroupView, type ParentPostView } from "@/lib/parents-shared";
 
 /** Групите и публикациите за родителите: заявки, изгледи и проверка на входа. */
@@ -133,9 +134,12 @@ export const groupPageData = cache(async (slug: string) => {
     include: { teachers: { where: ACTIVE_TEACHER, select: TEACHER_SELECT, orderBy: { name: "asc" } } },
   });
   if (!group) return null;
-  const [posts, theme] = await Promise.all([
+  const teacherIds = group.teachers.map((t) => t.id);
+  const [posts, theme, withShowcase] = await Promise.all([
     prisma.parentPost.findMany({ where: publicPostsWhere({ groupId: group.id }), include: PARENT_POST_INCLUDE, orderBy: [{ eventDate: "asc" }, { publishedAt: "desc" }], take: 60 }),
-    weekThemeForGroup(group.teachers.map((t) => t.id)),
+    weekThemeForGroup(teacherIds),
+    // Само учител с одобрена дейност има публична страница (/vitrina/uchitel/…)
+    prisma.showcaseItem.findMany({ where: publicShowcaseWhere({ authorId: { in: teacherIds } }), select: { authorId: true }, distinct: ["authorId"] }),
   ]);
-  return { group: toGroupView(group), posts: posts.map((p) => toParentPostView(p, null)), theme };
+  return { group: toGroupView(group), posts: posts.map((p) => toParentPostView(p, null)), theme, showcaseTeacherIds: withShowcase.map((r) => r.authorId) };
 });

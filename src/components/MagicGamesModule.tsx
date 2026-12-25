@@ -186,9 +186,9 @@ export const MagicGamesModule: React.FC<MagicGamesModuleProps> = ({
     <section className="space-y-8">
       <div className="border-b border-slate-200 pb-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold ">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold ">
             Магическа кутия с игри
-          </h2>
+          </h1>
           <p className="text-slate-600 text-sm sm:text-base mt-1 max-w-3xl">
             Три игри за вашата група: бърза игра за свободна минутка, игра към темата или ситуация по ДОС с образователни задачи, които избирате сами от Наредба № 5. Със стихче за начало, стъпки и адаптация за дете със СОП.
           </p>
@@ -235,7 +235,7 @@ export const MagicGamesModule: React.FC<MagicGamesModuleProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {AGE_OPTIONS.map((item) => (
               <button key={item.id} type="button" onClick={() => setAgeGroup(item.id)} className={`flex items-center gap-3.5 p-4 rounded-2xl border text-left transition-all ${filters.ageGroup === item.id ? 'bg-indigo-600 text-white border-emerald-600 shadow-sm scale-[1.02]' : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'}`}>
-                <div><div className="font-semibold">{item.label}</div><div className={`text-xs ${filters.ageGroup === item.id ? 'text-emerald-100' : 'text-slate-500'}`}>{item.desc}</div></div>
+                <div><div className="font-semibold">{item.label}</div><div className={`text-xs ${filters.ageGroup === item.id ? 'text-white' : 'text-slate-500'}`}>{item.desc}</div></div>
               </button>
             ))}
           </div>
@@ -311,7 +311,7 @@ export const MagicGamesModule: React.FC<MagicGamesModuleProps> = ({
             <label className="flex items-center gap-2 text-sm font-semibold text-slate-800 mb-3"><Timer className="w-5 h-5 text-amber-600" /> {stepAfterTasks + 2}. Времетраене:</label>
             <div className="flex flex-col gap-2">
               {DURATION_OPTIONS.filter((item) => mode !== 'quick' || item.id !== '30').map((item) => (
-                <button key={item.id} type="button" onClick={() => setFilters((p) => ({ ...p, duration: item.id }))} className={`py-3 px-4 rounded-xl border font-semibold text-left ${filters.duration === item.id ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-200'}`}>{item.label}</button>
+                <button key={item.id} type="button" onClick={() => setFilters((p) => ({ ...p, duration: item.id }))} className={`py-3 px-4 rounded-xl border font-semibold text-left ${filters.duration === item.id ? 'bg-amber-700 text-white border-amber-700' : 'bg-white text-slate-700 border-slate-200'}`}>{item.label}</button>
               ))}
             </div>
           </div>
@@ -337,7 +337,7 @@ export const MagicGamesModule: React.FC<MagicGamesModuleProps> = ({
               type="button"
               onClick={handleCopyUserPrompt}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                copiedUserPrompt ? 'bg-emerald-500 text-white' : 'bg-white/15 hover:bg-white/25 text-white'
+                copiedUserPrompt ? 'bg-emerald-600 text-white' : 'bg-white/15 hover:bg-white/25 text-white'
               }`}
             >
               {copiedUserPrompt ? <><Check className="w-3.5 h-3.5" /> Копирано!</> : <><Copy className="w-3.5 h-3.5" /> Копирай запитването (User Prompt)</>}
@@ -350,7 +350,7 @@ export const MagicGamesModule: React.FC<MagicGamesModuleProps> = ({
 
         <div className="pt-2 flex flex-col items-center gap-2">
           {problem && <p role="status" className="text-sm font-semibold text-amber-700">{problem}</p>}
-          <button type="button" disabled={isGenerating || Boolean(problem)} onClick={handleGenerate} className="w-full sm:w-auto sm:min-w-[460px] max-w-full py-5 px-8 rounded-2xl font-display text-lg sm:text-xl font-semibold text-white bg-emerald-500 hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-300 shadow-sm transition-all flex items-center justify-center gap-3">
+          <button type="button" disabled={isGenerating || Boolean(problem)} onClick={handleGenerate} className="w-full sm:w-auto sm:min-w-[460px] max-w-full py-5 px-8 rounded-2xl font-display text-lg sm:text-xl font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 shadow-sm transition-all flex items-center justify-center gap-3">
             {isGenerating ? <><RefreshCw className="w-6 h-6 animate-spin text-amber-200" /> Магическата кутия съчинява 3 игри...</> : <><Wand2 className="w-6 h-6 text-amber-200" /> Отвори Магическата кутия (Генерирай 3 игри)</>}
           </button>
         </div>
@@ -358,8 +358,8 @@ export const MagicGamesModule: React.FC<MagicGamesModuleProps> = ({
 
       {isGenerating && (
         <div className="rounded-2xl bg-white/95 border border-indigo-200 p-8 shadow-sm text-center space-y-4">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-500 flex items-center justify-center text-white shadow-sm"><Sparkles className="w-8 h-8" /></div>
-          <h3 className="font-display text-xl font-semibold text-slate-900">Детският асистент подготвя игрите по зададените параметри...</h3>
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-600 flex items-center justify-center text-white shadow-sm"><Sparkles className="w-8 h-8" /></div>
+          <h2 className="font-display text-xl font-semibold text-slate-900">Детският асистент подготвя игрите по зададените параметри...</h2>
           <p className="text-sm font-bold text-indigo-700">1. Заглавие • 2. Римуван стих • 3. Точни стъпки • 4. Умения по Наредба № 5 • 5. Адаптация за СОП</p>
         </div>
       )}
@@ -388,7 +388,7 @@ export const MagicGamesModule: React.FC<MagicGamesModuleProps> = ({
                         {game.tags.map((t) => <span key={t} className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900">{t}</span>)}
                       </div>
                       <div className="text-[11px] font-semibold text-emerald-800">1. Заглавие на играта:</div>
-                      <h4 className={`font-display font-semibold text-slate-900 ${projectorMode ? 'text-xl' : 'text-lg'}`}>{game.title}</h4>
+                      <h2 className={`font-display font-semibold text-slate-900 ${projectorMode ? 'text-xl' : 'text-lg'}`}>{game.title}</h2>
                       <p className="text-xs text-slate-600 mt-1">{game.subtitle}</p>
                     </div>
                     <div className="p-5 space-y-4">
@@ -402,7 +402,7 @@ export const MagicGamesModule: React.FC<MagicGamesModuleProps> = ({
                         </div>
                       </div>
                       <div>
-                        <h5 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-2"><Target className="w-4 h-4 text-emerald-600" /> 3. Точни стъпки за играта (1, 2, 3):</h5>
+                        <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-2"><Target className="w-4 h-4 text-emerald-600" /> 3. Точни стъпки за играта (1, 2, 3):</h3>
                         <ol className="space-y-2">
                           {game.steps.map((s, i) => (
                             <li key={i} className="flex items-start gap-2 text-sm text-slate-700">

@@ -1,31 +1,36 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { Loader2, MailCheck, Plus, X } from "lucide-react";
 import { toast } from "@/components/Toaster";
 
+export type AllowedEmails = { emails: Row[]; max: number };
+
 type Row = { email: string; addedAt: string; name: string | null; admin: boolean };
 
-async function api(url: string, init: RequestInit = {}): Promise<{ emails: Row[]; max: number }> {
+async function api(url: string, init: RequestInit = {}): Promise<AllowedEmails> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init.headers ?? {}) } });
   const data = (await res.json().catch(() => ({}))) as { emails?: Row[]; max?: number; error?: string };
   if (!res.ok || !data.emails) throw new Error(data.error ?? "Действието не успя. Опитайте пак.");
   return { emails: data.emails, max: data.max ?? 9 };
 }
 
+/** Зарежда се от панела заедно с екипа, за да не подскача страницата. */
+export const loadAllowedEmails = () => api("/api/admin/allowed-emails", { cache: "no-store" });
+
 /**
  * „Разрешени имейли“ в панела на директора. Празен списък — регистрацията е с кода. Първият имейл
  * включва списъка (вече регистрираните влизат в него автоматично) и тогава учителски профил имат
  * само имейлите от списъка. Махнат имейл губи достъп веднага.
  */
-export function AllowedEmailsSection({ onActiveChange }: { onActiveChange: (active: boolean) => void }) {
+export function AllowedEmailsSection({ initial, onActiveChange }: { initial: AllowedEmails; onActiveChange: (active: boolean) => void }) {
   const inputId = useId();
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<Row[]>(initial.emails);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
   // Местата: директор и 8 учители
-  const [max, setMax] = useState(9);
+  const [max, setMax] = useState(initial.max);
 
   const apply = useCallback(
     (emails: Row[], seats?: number) => {
@@ -36,16 +41,10 @@ export function AllowedEmailsSection({ onActiveChange }: { onActiveChange: (acti
     [onActiveChange],
   );
 
-  useEffect(() => {
-    api("/api/admin/allowed-emails")
-      .then((d) => apply(d.emails, d.max))
-      .catch(() => setRows([]));
-  }, [apply]);
-
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
-    const wasEmpty = (rows?.length ?? 0) === 0;
+    const wasEmpty = rows.length === 0;
     setBusy(true);
     try {
       const d = await api("/api/admin/allowed-emails", { method: "POST", body: JSON.stringify({ emails: text }) });
@@ -73,7 +72,7 @@ export function AllowedEmailsSection({ onActiveChange }: { onActiveChange: (acti
     }
   }
 
-  const active = (rows?.length ?? 0) > 0;
+  const active = rows.length > 0;
 
   return (
     <section aria-labelledby="allowed-title" className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
@@ -81,7 +80,7 @@ export function AllowedEmailsSection({ onActiveChange }: { onActiveChange: (acti
         <MailCheck className="h-4 w-4" aria-hidden /> Разрешени имейли на учителите
       </h2>
       <p className="mt-1.5 text-lg font-bold text-slate-900">
-        {rows === null ? "Зареждане…" : active ? `Включено — заети ${rows.length} от ${max} места` : "Изключено — регистрацията е с кода на градината"}
+        {active ? `Включено — заети ${rows.length} от ${max} места` : "Изключено — регистрацията е с кода на градината"}
       </p>
       <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
         {active
@@ -111,10 +110,10 @@ export function AllowedEmailsSection({ onActiveChange }: { onActiveChange: (acti
       </form>
       <p className="mt-1 text-xs text-slate-500">
         Може няколко наведнъж — разделени със запетая или на нов ред. Местата са {max}: директор и {max - 1} учители
-        {active && rows ? ` · свободни: ${Math.max(0, max - rows.length)}` : ""}.
+        {active ? ` · свободни: ${Math.max(0, max - rows.length)}` : ""}.
       </p>
 
-      {active && rows && (
+      {active && (
         <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200">
           {rows.map((r) => (
             <li key={r.email} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">

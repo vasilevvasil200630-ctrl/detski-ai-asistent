@@ -65,7 +65,7 @@ export default function Naredba5Page() {
       {/* Възрастови групи */}
       <section aria-labelledby="groups-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 id="groups-title" className="text-lg font-semibold text-slate-900">Възрастови групи (чл. 24 и чл. 25)</h2>
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 overflow-x-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d7a0a]" role="region" aria-labelledby="groups-title" tabIndex={0}>
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs text-slate-500">

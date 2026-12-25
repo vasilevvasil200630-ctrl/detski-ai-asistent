@@ -349,6 +349,9 @@ async function parentChecks({ mid, imageId }) {
   await admin.expect("директорът одобрява писмото", 200, "POST", `/api/parent-posts/${post.data.post?.id}/review`, { action: "approve" });
   ok("родителите виждат одобреното", (await guest.page(`/grupi/${slug}`)).html.includes("Утре сме на разходка"));
 
+  const teacherLink = `/vitrina/uchitel/${annId}`;
+  ok("учител без одобрени дейности няма връзка в групата", !(await guest.page(`/grupi/${slug}`)).html.includes(teacherLink));
+
   const story = "Направихме работен лист с ябълки: броихме, оцветявахме и подреждахме по големина.";
   await ann.expect("снимка без потвърждение „няма деца“ се отказва", 400, "POST", "/api/showcase", { materialId: mid, title: "Ябълков ден", story, imageIds: [imageId] });
   const show = await ann.expect("предложение за витрината", 201, "POST", "/api/showcase", { materialId: mid, title: "Ябълков ден", story, imageIds: [imageId], noChildren: true });
@@ -360,6 +363,8 @@ async function parentChecks({ mid, imageId }) {
   ok("родителите виждат дейността", publicPage.status === 200 && publicPage.html.includes("Ябълков ден"), `код ${publicPage.status}`);
   ok("снимката се вижда", (await guest.raw("GET", `/api/showcase/${sid}/images/${imageId}`)).status === 200);
   ok("дейността е на началната страница", (await guest.page("/")).html.includes("Ябълков ден"));
+  ok("учителят вече има връзка в групата", (await guest.page(`/grupi/${slug}`)).html.includes(teacherLink));
+  ok("страницата на учителя се отваря", (await guest.page(teacherLink)).status === 200);
   await admin.expect("месечен отчет", 200, "GET", "/api/admin/report");
 
   section("Премахване и изтриване");

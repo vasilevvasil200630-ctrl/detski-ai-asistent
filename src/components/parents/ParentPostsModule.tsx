@@ -258,7 +258,7 @@ export function ParentPostsModule() {
           {data.isAdmin && (
             <div role="tablist" aria-label="Публикации" className="mb-4 inline-flex rounded-xl border border-slate-200 bg-white p-1">
               <button type="button" role="tab" aria-selected={tab === "review"} onClick={() => setTab("review")} className={tabBtn(tab === "review")}>
-                За одобрение {pending.length > 0 && <span className="ml-1 rounded-full bg-amber-500 px-1.5 text-xs font-bold text-white">{pending.length}</span>}
+                За одобрение {pending.length > 0 && <span className="ml-1 rounded-full bg-amber-700 px-1.5 text-xs font-bold text-white">{pending.length}</span>}
               </button>
               <button type="button" role="tab" aria-selected={tab === "published"} onClick={() => setTab("published")} className={tabBtn(tab === "published")}>
                 Публикувани <span className="text-slate-400">{published.length}</span>

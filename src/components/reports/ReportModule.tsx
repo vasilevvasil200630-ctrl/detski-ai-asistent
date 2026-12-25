@@ -46,7 +46,7 @@ function TeacherCard({ t, max, open, onToggle }: { t: TeacherReport; max: number
       </div>
       <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {METRICS.map((m) => (
-          <div key={m.key} className={t.counts[m.key] ? "text-slate-800" : "text-slate-400"}>
+          <div key={m.key} className={t.counts[m.key] ? "text-slate-800" : "text-slate-500"}>
             <dt className="inline">{m.label}: </dt>
             <dd className="inline font-semibold tabular-nums">{t.counts[m.key]}</dd>
           </div>
