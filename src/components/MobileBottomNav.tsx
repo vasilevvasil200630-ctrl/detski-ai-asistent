@@ -32,7 +32,7 @@ export function MobileBottomNav() {
               key={item.href}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl px-2 py-1 transition-all duration-150 active:scale-95 touch-manipulation ${
+              className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl px-0.5 py-1 transition-all duration-150 active:scale-95 touch-manipulation ${
                 isActive ? "bg-[#f4f9e8] font-semibold text-[#4d7a0a]" : "text-[#2e2e2e] hover:bg-[#fff6c7]"
               }`}
             >
@@ -47,7 +47,7 @@ export function MobileBottomNav() {
                   <span className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#c43d00] shadow-2xs" />
                 )}
               </div>
-              <span className="mt-0.5 text-xs font-medium leading-tight tracking-tight">{item.label}</span>
+              <span className="mt-0.5 whitespace-nowrap text-xs font-medium leading-tight tracking-tight">{item.label}</span>
             </Link>
           );
         })}

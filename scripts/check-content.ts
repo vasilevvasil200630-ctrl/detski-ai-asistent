@@ -17,6 +17,7 @@ import { SITUATION_TYPE_IDS, SITUATION_TYPES } from '../src/services/lessonParts
 import { buildDirectionGames, coresWithGames } from '../src/services/directionGames';
 import { buildDemoLessonPlan } from '../src/services/aiEngine';
 import { buildDemoWorksheet, buildStyledWorksheet, buildWorksheetFromKinds, ANSWER_MAX, COUNT_MAX } from '../src/services/printables/worksheets';
+import { buildDemoLetter } from '../src/services/printables/letters';
 import { normalizePrintable, buildDemoPrintable, taskOnTopic, savedDrawnTask, printableToText, isPrintable } from '../src/services/printables';
 import { ILLUSTRATIONS, POSTERS, THEMATIC_PACKS, findExactIllustration, illustrationsForTopic, isIllustrationId, isPosterId } from '../src/services/printables/illustrations';
 import {
@@ -453,6 +454,13 @@ for (const id of ['treti-mart', '24-mai', 'levski', 'botev', 'nezavisimost', 'bu
     ],
   }, 'Замък');
   ok('customColorCode: validates regions & legend', Boolean(goodColor) && goodColor!.regions.length === 3 && goodColor!.legend.length === 3);
+  // Цвят без име отпада: зоните остават при своя цвят, а кодовете на листа са без пропуски
+  const gapColor = sanitizeCustomColorCode({
+    legend: [{ code: 1, name: 'червено', hex: '#ef4444' }, { code: 2, name: '', hex: '#facc15' }, { code: 3, name: 'синьо', hex: '#38bdf8' }, { code: 4, name: 'зелено', hex: '#22c55e' }],
+    regions: [1, 2, 3, 4].map((code) => ({ shape: { tag: 'rect', x: 20 * code, y: 50, width: 18, height: 40 }, code, lx: 20 * code + 9, ly: 70 })),
+  }, 'Замък');
+  const names = gapColor?.regions.map((r) => gapColor.legend.find((l) => l.code === r.code)?.name).join();
+  ok('customColorCode: regions keep their colour when one is dropped', names === 'червено,синьо,зелено' && gapColor!.legend.map((l) => l.code).join() === '1,2,3', names);
 }
 
 /* 8. Известни грешки не бива да се връщат; без латински букви в думи на кирилица */
@@ -479,6 +487,34 @@ for (const f of files) {
   for (const [re, why] of BANNED) ok(`${f.split(/[\\/]/).pop()}: ${why}`, !re.test(s));
   const mixed = s.match(/[А-Яа-я]+[A-Za-z]+[А-Яа-я]*|[A-Za-z]+[А-Яа-я]+/g)?.filter((w) => !/^[A-Za-z]+$/.test(w)) ?? [];
   ok(`${f.split(/[\\/]/).pop()}: no mixed Latin/Cyrillic words`, mixed.length === 0, mixed.slice(0, 5).join(', '));
+}
+
+/* Писма без тема: без празни кавички и без вмъкната измислена тема */
+for (const kind of ['invitation', 'notice', 'thanks', 'request'] as const) {
+  for (let i = 0; i < 8; i++) {
+    const l = buildDemoLetter({ ageGroup: '3', kind, topic: '' });
+    const text = [l.title, ...l.paragraphs].join(' ');
+    ok(`letter ${kind} without topic reads naturally`, !/„\s*“|: ?$|undefined/.test(text) && !/[:„]\s*нашия празник/.test(text) && l.title.length > 5, text.slice(0, 120));
+  }
+}
+
+/* 9. Думата „AI“ и имената на модели не се показват на учителите и родителите */
+const sourceFiles = (dir: string): string[] =>
+  readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    if (statSync(p).isDirectory()) return n === 'generated' ? [] : sourceFiles(p);
+    return /\.tsx?$/.test(n) ? [p] : [];
+  });
+// Конзолните съобщения и описанията на настройките са за поддръжката, а не за екрана;
+// в „Златни промптове“ имената на чатовете са самото съдържание
+const NOT_ON_SCREEN = /(?:env-check|gemini-client|gemini-retry|GoldenPromptsModule)\.tsx?$/;
+for (const f of sourceFiles(join(process.cwd(), 'src')).filter((p) => !NOT_ON_SCREEN.test(p))) {
+  const code = readFileSync(f, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|\s)\/\/.*$/gm, '$1')
+    .replace(/console\.\w+\([\s\S]*?\);/g, '');
+  const hit = code.match(/.{0,30}(?<![A-Za-z_])(?:AI|Gemini)(?![A-Za-z_]).{0,30}/)?.[0];
+  ok(`${f.split(/[\\/]/).pop()}: no visible „AI“`, !hit, hit?.trim());
 }
 
 console.log(`${checks} checks, ${fails === 0 ? 'ALL PASSED' : `${fails} FAILED`}`);

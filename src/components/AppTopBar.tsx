@@ -91,10 +91,12 @@ export function AppTopBar({ onOpenMobile, onToggleCollapse, collapsed }: Props) 
         </button>
         <Link href="/" className="group flex items-center gap-2.5 md:hidden" aria-label="ДГ „Пролет“ — Начало">
           <LogoIcon className="h-10 w-auto shrink-0" />
-          <LogoWordmark className="hidden text-base sm:inline-flex" withVillage />
+          <LogoWordmark className="text-base max-sm:hidden" withVillage />
         </Link>
         <span className="font-hand hidden truncate text-xl font-bold text-kg-yellow-ink md:inline sm:text-2xl">
-          Учителски облак · {KG.name}, {KG.village}
+          {/* Името на градината стои и в страничното меню — тук само ако има място за цялото */}
+          Учителски облак
+          <span className="hidden 2xl:inline"> · {KG.name}, {KG.village}</span>
         </span>
       </div>
 
@@ -106,7 +108,7 @@ export function AppTopBar({ onOpenMobile, onToggleCollapse, collapsed }: Props) 
             title="Генераторът работи във вградения демо режим"
           >
             <ShieldCheck className="h-3.5 w-3.5 text-[#4d7a0a]" />
-            Демо режим
+            <span className="whitespace-nowrap">Демо режим</span>
           </span>
         )}
 
@@ -114,7 +116,7 @@ export function AppTopBar({ onOpenMobile, onToggleCollapse, collapsed }: Props) 
           href={KG.officialSite}
           className="hidden items-center gap-1.5 rounded-lg border border-[#cca000] bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-kg-yellow-ink transition hover:bg-[#4d7a0a] hover:border-[#4d7a0a] hover:text-white xl:inline-flex"
         >
-          <span>Официален сайт</span>
+          <span className="whitespace-nowrap">Официален сайт</span>
           <ExternalLink className="h-3.5 w-3.5" aria-hidden />
         </a>
 
@@ -128,7 +130,7 @@ export function AppTopBar({ onOpenMobile, onToggleCollapse, collapsed }: Props) 
             className="group inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-[#cca000] bg-white/92 px-2 text-xs font-semibold text-kg-yellow-ink transition hover:border-[#4d7a0a] hover:bg-[#4d7a0a] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kg-yellow-ink sm:min-h-0 sm:min-w-0 sm:px-3 sm:py-1.5"
           >
             <Eye className="h-4 w-4 text-[#4d7a0a] group-hover:text-white" aria-hidden />
-            <span className="hidden lg:inline">Виж като родител</span>
+            <span className="hidden whitespace-nowrap lg:inline">Виж като родител</span>
           </button>
         )}
 

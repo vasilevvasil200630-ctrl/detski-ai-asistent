@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   }
   if (!hasGeminiKey()) {
     return NextResponse.json(
-      { error: "Сървърът няма конфигуриран AI ключ. Изберете картинка от вградената галерия." },
+      { error: "Рисуването по описание не е включено. Изберете картинка от вградената галерия." },
       { status: 503 },
     );
   }
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.warn("[ai/drawing] failed:", error instanceof Error ? error.message : error);
     return NextResponse.json(
-      { error: "Временна грешка при връзката с AI. Опитайте отново след няколко секунди." },
+      { error: "Рисунката не се получи. Опитайте отново след няколко секунди." },
       { status: 502 },
     );
   }

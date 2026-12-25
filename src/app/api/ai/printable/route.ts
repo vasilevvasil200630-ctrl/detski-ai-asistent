@@ -144,7 +144,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         item: demo,
         source: "builtin",
-        notice: `Няма налична AI връзка за рисуване на „${aiNeed.subject}“ — показана е най-близката вградена форма.`,
+        notice: `Рисуването по описание не е включено за „${aiNeed.subject}“ — показана е най-близката вградена форма.`,
       });
     }
     const rate = await checkAiRateLimit(request);
@@ -153,7 +153,7 @@ export async function POST(request: Request) {
         item: demo,
         source: "builtin",
         limited: true,
-        notice: "Твърде много AI заявки за минута — показана е вградена форма.",
+        notice: "Твърде много заявки за минута — показана е вградена форма.",
       });
     }
 
@@ -232,7 +232,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         item: demo,
         source: "builtin",
-        notice: `AI не успя да изчертае „${aiNeed.subject}“ в този формат — показана е най-близката вградена форма. Можете да опитате пак или да изберете форма от списъка.`,
+        notice: `Не успяхме да изчертаем „${aiNeed.subject}“ в този формат — показана е най-близката вградена форма. Можете да опитате пак или да изберете форма от списъка.`,
       });
     } catch (error) {
       console.warn("[ai/printable] custom drawing fallback:", error instanceof Error ? error.message : error);

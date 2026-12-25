@@ -1,3 +1,7 @@
+/**
+ * Само за списъка — затова е в своя група „(spisak)“. Екран за зареждане над страниците на отделна група или
+ * дейност изпраща код 200, преди да се знае дали ги има, и несъществуваща страница спира да връща 404.
+ */
 export default function GroupsLoading() {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12" aria-busy="true" aria-label="Зареждане на групите">

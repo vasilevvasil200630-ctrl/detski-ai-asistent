@@ -17,6 +17,25 @@ let cached: { at: number; value: MeResponse } | null = null;
 let inFlight: Promise<MeResponse | null> | null = null;
 let generation = 0;
 
+/** Паузи между опитите при мрежова грешка или 5xx — кратко прекъсване не бива да изглежда като изход. */
+const RETRY_DELAYS_MS = [400, 1200];
+
+/** Отговорът на /api/auth/me или null, ако и повторните опити не успеят. */
+async function fetchMe(): Promise<{ user?: MeUser | null } | null> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const r = await fetch("/api/auth/me", { cache: "no-store" });
+      if (r.ok) return (await r.json()) as { user?: MeUser | null };
+      if (r.status < 500) return null;
+    } catch {
+      // няма мрежа — опитваме пак
+    }
+    const delay = RETRY_DELAYS_MS[attempt];
+    if (delay === undefined) return null;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+}
+
 /**
  * `null` = заявката не успя (мрежа, 5xx) — не се кешира. `{ user: null }` = гост.
  * `fresh: true` пропуска кеша (но се присъединява към вече тръгнала заявка).
@@ -28,9 +47,8 @@ export function getMe(options: { fresh?: boolean } = {}): Promise<MeResponse | n
   if (inFlight) return inFlight;
 
   const gen = generation;
-  const request: Promise<MeResponse | null> = fetch("/api/auth/me", { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((data: { user?: MeUser | null } | null) => {
+  const request: Promise<MeResponse | null> = fetchMe()
+    .then((data) => {
       if (!data) return null;
       const value: MeResponse = { user: data.user ?? null };
       // Отговор на заявка отпреди invalidateMe() не бива да влиза в кеша

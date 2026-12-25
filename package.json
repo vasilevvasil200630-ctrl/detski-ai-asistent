@@ -10,6 +10,7 @@
     "lint": "eslint",
     "check:content": "jiti scripts/check-content.ts",
     "typecheck": "tsc --noEmit",
+    "test:smoke": "node scripts/smoke.mjs",
     "postinstall": "prisma generate",
     "db:dev": "prisma dev",
     "db:migrate:status": "prisma migrate status",

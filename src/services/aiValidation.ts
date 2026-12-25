@@ -114,7 +114,7 @@ export function normalizeGames(parsed: unknown, fallback: GeneratedGame[]): Gene
     if (firstArray) list = firstArray as unknown[];
   }
   const valid = list.map(normalizeGame).filter((g): g is GeneratedGame => g !== null).slice(0, 3);
-  if (valid.length === 0) throw new Error('AI отговорът не съдържа валидни игри');
+  if (valid.length === 0) throw new Error('Отговорът не съдържа валидни игри');
   return [...valid, ...fallback.slice(valid.length, 3)];
 }
 
@@ -141,7 +141,7 @@ export function normalizeLessonPlan(
   opts: { direction?: EducationalDirection; coreChosen?: boolean; ageGroup?: AgeGroup } = {},
 ): GeneratedLessonPlan {
   const p = obj(parsed);
-  if (Object.keys(p).length === 0) throw new Error('AI отговорът не е валиден JSON обект');
+  if (Object.keys(p).length === 0) throw new Error('Отговорът не е валиден JSON обект');
 
   const pick = (v: unknown, fb: string) => str(v) || fb;
   const pickList = (v: unknown, fb: string[]) => {
