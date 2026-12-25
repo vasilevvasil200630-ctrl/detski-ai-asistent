@@ -609,7 +609,7 @@ export const LiveDosModule: React.FC<LiveDosModuleProps> = ({
                 </span>
                 {source && (
                   <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${source === 'ai' ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
-                    {source === 'ai' ? 'Gemini' : 'Демо режим'}
+                    {source === 'ai' ? 'По вашите параметри' : 'Готов образец'}
                   </span>
                 )}
                 <span className="text-xs font-bold text-slate-500">

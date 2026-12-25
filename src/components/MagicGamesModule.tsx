@@ -370,7 +370,7 @@ export const MagicGamesModule: React.FC<MagicGamesModuleProps> = ({
             <div className="text-xs sm:text-sm font-semibold text-indigo-950 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-indigo-600" />
               <span>Харесва ли ви някоя игра? Запазете я в своята библиотека (по възрастови групи) или я споделете с колегите от <strong>{kgName}</strong>!</span>
-              {source && <span className={`ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${source === 'ai' ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}`}>{source === 'ai' ? 'Генерирано от Gemini' : 'Вграден демо режим'}</span>}
+              {source && <span className={`ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${source === 'ai' ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}`}>{source === 'ai' ? 'По вашите параметри' : 'От готовите игри'}</span>}
             </div>
             <button type="button" onClick={onOpenHub} className="text-xs font-semibold text-indigo-700 hover:text-indigo-900 underline">
               Отвори Учителския хъб →

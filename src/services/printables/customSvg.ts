@@ -243,27 +243,30 @@ export function sanitizeCustomConnectDots(raw: unknown, fallbackName: string): C
 
 export function sanitizeCustomColorCode(raw: unknown, fallbackTitle: string): CustomColorCodeScene | null {
   const o = obj(raw);
-  const legend = arr(o.legend)
-    .map((item, idx) => {
-      const lo = obj(item);
-      const name = str(lo.name, 24);
-      const hex = safeColor(lo.hex, '#ef4444');
-      if (!name || hex === 'none') return null;
-      return { code: idx + 1, name: name.toLowerCase(), hex };
-    })
-    .filter((x): x is { code: number; name: string; hex: string } => x !== null)
-    .slice(0, 4);
+  // Кодовете се преномерират 1, 2, 3… без пропуски; зоните се водят по кода, който моделът е дал на цвета
+  const legend: { code: number; name: string; hex: string }[] = [];
+  const codeMap = new Map<number, number>();
+  arr(o.legend).forEach((item, idx) => {
+    const lo = obj(item);
+    const name = str(lo.name, 24);
+    const hex = safeColor(lo.hex, 'none');
+    const given = Math.round(num(lo.code, 0, 99) ?? idx + 1);
+    if (!name || hex === 'none' || legend.length >= 4 || codeMap.has(given)) return;
+    const code = legend.length + 1;
+    codeMap.set(given, code);
+    legend.push({ code, name: name.toLowerCase(), hex });
+  });
   if (legend.length < 3) return null;
 
   const regions: CustomColorCodeRegion[] = [];
   for (const r of arr(o.regions).slice(0, 16)) {
     const ro = obj(r);
     const shape = sanitizePrimitive(ro.shape ?? ro, 260, 170, true);
-    const code = num(ro.code, 1, legend.length);
+    const code = codeMap.get(Math.round(num(ro.code, 0, 99) ?? -1));
     const lx = num(ro.lx, 12, 248);
     const ly = num(ro.ly, 12, 158);
-    if (!shape || code === null || lx === null || ly === null) continue;
-    regions.push({ shape, code: Math.round(code), lx, ly });
+    if (!shape || code === undefined || lx === null || ly === null) continue;
+    regions.push({ shape, code, lx, ly });
   }
   if (regions.length < 3) return null;
 

@@ -61,7 +61,7 @@ ${styleRule}
 Върни САМО валиден JSON (без markdown):
 {"label":"${opts.subject.slice(0, 60)}","viewBox":[240,240],"elements":[{"tag":"path","d":"M...","fill":"#ffffff","stroke":"#0f172a","strokeWidth":3.5}]}`;
 
-  const raw = await askGeminiJson(prompt, 4500);
+  const raw = await askGeminiJson(prompt, 8000);
   const parsed = parseJsonResponse(raw);
   return sanitizeCustomDrawing(parsed, opts.subject, opts.mode === "coloring");
 }
@@ -81,7 +81,7 @@ export async function generateAiCustomHalf(opts: {
 Върни САМО валиден JSON (без markdown):
 {"name":"...","the":"...","w":8,"h":10,"outline":[[4,1],[2,2],[0,5],[2,9],[4,9]],"lines":[[[2,4],[3,4],[3,5],[2,5],[2,4]]]}`;
 
-  const raw = await askGeminiJson(prompt, 2500);
+  const raw = await askGeminiJson(prompt, 5000);
   const parsed = parseJsonResponse(raw);
   return sanitizeCustomHalf(parsed, opts.subject);
 }
@@ -103,7 +103,7 @@ export async function generateAiCustomConnectDots(opts: {
 Върни САМО валиден JSON (без markdown):
 {"name":"...","the":"...","closed":true,"points":[[50,15],[75,35],[80,75],[20,75],[25,35]],"extras":["M38 42 A3 3 0 1 0 44 42 A3 3 0 1 0 38 42"]}`;
 
-  const raw = await askGeminiJson(prompt, 2500);
+  const raw = await askGeminiJson(prompt, 5000);
   const parsed = parseJsonResponse(raw);
   return sanitizeCustomConnectDots(parsed, opts.subject);
 }
@@ -121,7 +121,7 @@ export async function generateAiCustomColorCode(opts: {
 Върни САМО валиден JSON (без markdown):
 {"title":"${opts.subject.slice(0, 60)}","legend":[{"code":1,"name":"червено","hex":"#ef4444"},{"code":2,"name":"жълто","hex":"#facc15"},{"code":3,"name":"зелено","hex":"#22c55e"},{"code":4,"name":"синьо","hex":"#38bdf8"}],"regions":[{"shape":{"tag":"rect","x":60,"y":60,"width":100,"height":80},"code":2,"lx":110,"ly":100}]}`;
 
-  const raw = await askGeminiJson(prompt, 4500);
+  const raw = await askGeminiJson(prompt, 8000);
   const parsed = parseJsonResponse(raw);
   return sanitizeCustomColorCode(parsed, opts.subject);
 }

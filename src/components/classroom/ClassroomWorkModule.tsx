@@ -200,21 +200,26 @@ export function ClassroomWorkModule({ teacher }: { teacher: SessionTeacher | nul
 
   useEffect(() => () => stopSpeaking(), []);
 
-  // Таймер
+  // Таймер: смята се по часовника, а не по броя тиктакания — на заден план браузърът ги разрежда
+  // до едно в минута и броячът би изоставал. При връщане към страницата времето веднага е вярно.
+  const timerEndRef = useRef(0);
   useEffect(() => {
     if (!timerRunning) return;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          setTimerAnnouncement(`Времето за „${timerPurpose}“ приключи!`);
-          if (soundEnabled) playSoftChime();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((timerEndRef.current - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left > 0) return;
+      window.clearInterval(id);
+      setTimerRunning(false);
+      setTimerAnnouncement(`Времето за „${timerPurpose}“ приключи!`);
+      if (soundEnabled) playSoftChime();
+    };
+    const id = window.setInterval(tick, 500);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [timerRunning, soundEnabled, timerPurpose]);
 
   // Печат на избрана карта с дейност
@@ -282,14 +287,14 @@ export function ClassroomWorkModule({ teacher }: { teacher: SessionTeacher | nul
   };
 
   const toggleTimer = () => {
-    if (secondsLeft === 0) {
-      setSecondsLeft(timerMinutes * 60);
+    const next = !timerRunning;
+    if (next) {
+      const from = secondsLeft === 0 ? timerMinutes * 60 : secondsLeft;
+      timerEndRef.current = Date.now() + from * 1000;
+      setSecondsLeft(from);
     }
-    setTimerRunning((r) => {
-      const next = !r;
-      setTimerAnnouncement(next ? `Старт на таймера за „${timerPurpose}“.` : "Таймерът е на пауза.");
-      return next;
-    });
+    setTimerRunning(next);
+    setTimerAnnouncement(next ? `Старт на таймера за „${timerPurpose}“.` : "Таймерът е на пауза.");
   };
 
   const resetTimer = () => {

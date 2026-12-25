@@ -13,6 +13,28 @@ jobs:
   build:
     name: Build & Typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # Празна база само за проверката — изчезва с края на изпълнението
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Стойности само за CI — нищо общо с живия сайт
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      SESSION_SECRET: placeholder-placeholder-placeholder-32
+      SETUP_CODE: smoke-setup-ci
 
     steps:
       - name: Checkout
@@ -30,9 +52,21 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint
+        run: npx eslint src scripts --quiet
+
+      - name: Content checks
+        run: npm run check:content
+
       - name: Build (Next.js)
         run: npm run build
-        env:
-          # Placeholder — не се използва в build, само за да не гърмят проверките.
-          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
-          SESSION_SECRET: placeholder-placeholder-placeholder-32
+
+      - name: Migrate the empty database
+        run: npm run db:migrate:empty
+
+      # Целият сайт като гост, директор, учител и родител (scripts/smoke.mjs)
+      - name: Smoke test
+        run: |
+          npx next start -p 3000 > server.log 2>&1 &
+          curl --silent --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3000/robots.txt
+          npm run test:smoke || { tail -50 server.log; exit 1; }

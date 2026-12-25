@@ -97,39 +97,57 @@ function safeEqual(a: string, b: string): boolean {
   return ab.length === bb.length && timingSafeEqual(ab, bb);
 }
 
+/** Проверката на сесията срещу базата: изтрит/премахнат профил или сменена парола → сесията вече не важи. */
+async function verifyAgainstDb(decrypted: SessionPayload): Promise<SessionPayload | null> {
+  const { prisma } = await import("@/lib/prisma");
+  const dbUser = await prisma.user.findUnique({
+    where: { id: decrypted.userId },
+    select: { email: true, name: true, passwordHash: true, kgRole: true, kindergartenId: true, removedAt: true },
+  });
+  if (!dbUser || dbUser.removedAt) return null;
+  if (!decrypted.pv || !safeEqual(decrypted.pv, passwordVersion(dbUser.passwordHash))) return null;
+  // Директорът е махнал имейла от списъка с разрешени → сесията спира веднага
+  const { userHasAccess } = await import("@/lib/allowed-emails");
+  if (!(await userHasAccess(dbUser))) return null;
+  return { userId: decrypted.userId, email: dbUser.email, name: dbUser.name };
+}
+
+/** Пауза преди втория опит — кратко прекъсване на връзката с базата не бива да „изважда“ учителя. */
+const DB_RETRY_DELAY_MS = 250;
+
 /**
- * Връща активната сесия, проверена срещу базата.
+ * Сесията и дали проверката изобщо е станала. `unavailable` = има валидна бисквитка, но базата не
+ * отговаря: достъп не се дава, но и учителят не е „гост“ — /api/auth/me връща 503, а не празен профил.
  * Обвита е в React `cache()`, така че многократни извиквания в рамките на една заявка
  * (напр. `generateMetadata` + страницата) правят само една проверка към Postgres.
  */
-export const getSession = cache(async (): Promise<SessionPayload | null> => {
+export const readSession = cache(async (): Promise<{ session: SessionPayload | null; unavailable: boolean }> => {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   const decrypted = await decryptSession(token);
-  if (!decrypted) return null;
+  if (!decrypted) return { session: null, unavailable: false };
 
-  // Изтрит/премахнат профил или сменена парола → сесията вече не важи.
   try {
-    const { prisma } = await import("@/lib/prisma");
-    const dbUser = await prisma.user.findUnique({
-      where: { id: decrypted.userId },
-      select: { email: true, name: true, passwordHash: true, kgRole: true, kindergartenId: true, removedAt: true },
-    });
-    if (!dbUser || dbUser.removedAt) return null;
-    if (!decrypted.pv || !safeEqual(decrypted.pv, passwordVersion(dbUser.passwordHash))) return null;
-    // Директорът е махнал имейла от списъка с разрешени → сесията спира веднага
-    const { userHasAccess } = await import("@/lib/allowed-emails");
-    if (!(await userHasAccess(dbUser))) return null;
-    return { userId: decrypted.userId, email: dbUser.email, name: dbUser.name };
+    return { session: await verifyAgainstDb(decrypted), unavailable: false };
+  } catch {
+    await new Promise((r) => setTimeout(r, DB_RETRY_DELAY_MS));
+  }
+  try {
+    return { session: await verifyAgainstDb(decrypted), unavailable: false };
   } catch (err) {
     // В production не допускаме fail-open, за да не остане влязъл премахнат или блокиран профил
     if (process.env.NODE_ENV === "production") {
       console.error("[auth] getSession DB verification failed:", err instanceof Error ? err.message : err);
-      return null;
+      return { session: null, unavailable: true };
     }
-    return decrypted;
+    return { session: decrypted, unavailable: false };
   }
 });
+
+/** Активната сесия, проверена срещу базата, или null за гост. */
+export async function getSession(): Promise<SessionPayload | null> {
+  return (await readSession()).session;
+}
 
 export async function deleteSession(): Promise<void> {
   const jar = await cookies();

@@ -34,7 +34,8 @@ export function letterSignature(age: AgeGroup, groupName?: string): string {
 }
 
 export function buildDemoLetter(input: LetterInput): ParentLetter {
-  const topic = input.topic.trim() || (input.kind === 'invitation' ? 'нашия празник' : 'живота в групата');
+  // Темата не е задължителна: без нея изреченията се казват по друг начин, а не с измислена тема
+  const topic = input.topic.trim();
   const details = [
     ...(input.date ? [{ label: 'Дата', value: input.date }] : []),
     ...(input.time ? [{ label: 'Час', value: input.time }] : []),
@@ -46,11 +47,14 @@ export function buildDemoLetter(input: LetterInput): ParentLetter {
 
   const bodies: Record<LetterKind, { title: string; paragraphs: string[]; closing: string }> = {
     invitation: {
-      title: `Покана: ${topic}`,
+      title: topic ? `Покана: ${topic}` : 'Покана за празник',
       paragraphs: [
-        pick([
+        pick(topic ? [
           `Децата от групата подготвят „${topic}“ и с радост ви канят да го споделите с тях.`,
           `С много вълнение ви каним на „${topic}“ — децата репетираха стихчета, песни и танци специално за вас.`,
+        ] : [
+          'Децата от групата подготвят празник и с радост ви канят да го споделите с тях.',
+          'С много вълнение ви каним на нашия празник — децата репетираха стихчета, песни и танци специално за вас.',
         ]),
         pick([
           'Вашето присъствие е най-голямата награда за малките артисти.',
@@ -61,9 +65,9 @@ export function buildDemoLetter(input: LetterInput): ParentLetter {
       closing: 'Очакваме ви с нетърпение!',
     },
     notice: {
-      title: `Съобщение: ${topic}`,
+      title: topic ? `Съобщение: ${topic}` : 'Съобщение до родителите',
       paragraphs: [
-        `Бихме искали да ви информираме за „${topic}“.`,
+        topic ? `Бихме искали да ви информираме за „${topic}“.` : 'Бихме искали да споделим с вас новини от живота в групата.',
         ...(extra ? [extra] : ['Моля, запознайте се с подробностите по-долу и ни пишете или ни потърсете, ако имате въпроси.']),
         'Благодарим ви за разбирането и съдействието!',
       ],
@@ -72,9 +76,12 @@ export function buildDemoLetter(input: LetterInput): ParentLetter {
     thanks: {
       title: 'Благодарим ви!',
       paragraphs: [
-        pick([
+        pick(topic ? [
           `Сърдечно благодарим за помощта и подкрепата за „${topic}“.`,
           `Искаме да ви кажем едно голямо „Благодаря!“ за участието ви в „${topic}“.`,
+        ] : [
+          'Сърдечно ви благодарим за помощта и подкрепата за групата.',
+          'Искаме да ви кажем едно голямо „Благодаря!“ за участието ви в живота на групата.',
         ]),
         'Благодарение на вас децата преживяха много радост и научиха нови неща. Заедно сме по-силни!',
         ...(extra ? [extra] : []),
@@ -82,9 +89,9 @@ export function buildDemoLetter(input: LetterInput): ParentLetter {
       closing: 'С благодарност и уважение,',
     },
     request: {
-      title: `Молба: ${topic}`,
+      title: topic ? `Молба: ${topic}` : 'Молба към родителите',
       paragraphs: [
-        `За предстоящата работа по „${topic}“ ще имаме нужда от вашата помощ.`,
+        topic ? `За предстоящата работа по „${topic}“ ще имаме нужда от вашата помощ.` : 'За предстоящата работа с децата ще имаме нужда от вашата помощ.',
         ...(extra ? [extra] : ['Ако имате възможност, моля, изпратете с детето необходимите материали до посочената дата.']),
         'Всяка помощ е добре дошла — благодарим ви предварително!',
       ],
